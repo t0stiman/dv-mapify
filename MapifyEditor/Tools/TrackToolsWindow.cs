@@ -594,6 +594,7 @@ namespace Mapify.Editor.Tools
 
             _lengthMultiplier = Mathf.Max(_lengthMultiplier, 0);
             _switchDistance = Mathf.Max(_switchDistance, 0);
+            _parallelTrackSpacing = Mathf.Max(_parallelTrackSpacing, 0);
 
             _sampleCount = Mathf.Clamp(_sampleCount, 2, 64);
         }
