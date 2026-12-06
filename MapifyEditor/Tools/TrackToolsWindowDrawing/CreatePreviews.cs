@@ -82,9 +82,9 @@ namespace Mapify.Editor.Tools
 
                     if (_multiTrackMode)
                     {
-                        AddMultiTrackStraightPreviews(ref _newCache);
-                        AddMultiTrackStraightPreviews(ref _nextCache);
-                        AddMultiTrackStraightPreviews(ref _backCache);
+                        AddMultiTrackStraightPreviews(ref _newCache, false);
+                        AddMultiTrackStraightPreviews(ref _nextCache, false);
+                        AddMultiTrackStraightPreviews(ref _backCache, true);
                     }
 
                     break;
@@ -100,14 +100,14 @@ namespace Mapify.Editor.Tools
                         }
                     }
 
-                    void AddMultiTrackStraightPreviews(ref List<PreviewPointCache> caches)
+                    void AddMultiTrackStraightPreviews(ref List<PreviewPointCache> caches, bool backwards)
                     {
                         int originalCount = caches.Count;
 
                         for (int c = 0; c < originalCount; c++)
                         {
                             AddParallelPreviews(caches, TrackToolsCreator.GenerateStraightBezier(
-                                caches[c].Attach.Position, caches[c].Attach.Handle, _length, _endGrade));
+                                caches[c].Attach.Position, caches[c].Attach.Handle, _length, _endGrade), backwards);
                         }
                     }
                 }
@@ -119,9 +119,9 @@ namespace Mapify.Editor.Tools
 
                     if (_multiTrackMode)
                     {
-                        AddMultiTrackCurvePreviews(ref _newCache);
-                        AddMultiTrackCurvePreviews(ref _nextCache);
-                        AddMultiTrackCurvePreviews(ref _backCache);
+                        AddMultiTrackCurvePreviews(ref _newCache, false);
+                        AddMultiTrackCurvePreviews(ref _nextCache, false);
+                        AddMultiTrackCurvePreviews(ref _backCache, true);
                     }
 
                     break;
@@ -139,7 +139,7 @@ namespace Mapify.Editor.Tools
                         }
                     }
 
-                    void AddMultiTrackCurvePreviews(ref List<PreviewPointCache> caches)
+                    void AddMultiTrackCurvePreviews(ref List<PreviewPointCache> caches, bool backwards)
                     {
                         int originalCount = caches.Count;
 
@@ -147,7 +147,7 @@ namespace Mapify.Editor.Tools
                         {
                             AddParallelPreviews(caches, TrackToolsCreator.GenerateCurveBeziers(
                                 caches[c].Attach.Position, caches[c].Attach.Handle,
-                                _orientation, _radius, _arc, _maxArcPerPoint, _endGrade));
+                                _orientation, _radius, _arc, _maxArcPerPoint, _endGrade), backwards);
                         }
                     }
                 }
@@ -377,10 +377,11 @@ namespace Mapify.Editor.Tools
         }
 
         // Adds a preview without a creation button for every parallel track of the main curve.
-        private void AddParallelPreviews(List<PreviewPointCache> caches, SimpleBezier[] mainCurves)
+        private void AddParallelPreviews(List<PreviewPointCache> caches, SimpleBezier[] mainCurves, bool backwards)
         {
-            foreach (var (toLeft, offset) in TrackToolsCreator.GetParallelOffsets(
-                _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing))
+            var (leftCount, rightCount) = GetParallelCounts(backwards);
+
+            foreach (var (toLeft, offset) in TrackToolsCreator.GetParallelOffsets(leftCount, rightCount, _parallelTrackSpacing))
             {
                 SimpleBezier[] offsetCurves = TrackToolsCreator.OffsetBeziers(mainCurves, offset, toLeft);
                 List<Vector3> points = new List<Vector3>();
