@@ -191,9 +191,9 @@ namespace Mapify.Editor.Tools
                 DrawCurveGrades(curve, false, _sampleCount);
 
                 // If there's a track already created, draw the extra stuff as if it was selected.
-                if (_freeformTrackHelper.WorkingTrack)
+                if (_freeformTrackHelper.HasTracks)
                 {
-                    DrawTrackExtraPreviews(scene, _freeformTrackHelper.WorkingTrack, _zTestTrack, _sampleCount);
+                    DrawTrackExtraPreviews(scene, _freeformTrackHelper.WorkingTracks[0], _zTestTrack, _sampleCount);
                 }
             }
             else
@@ -214,7 +214,7 @@ namespace Mapify.Editor.Tools
                 else
                 {
                     // If there's no track yet...
-                    if (!_freeformTrackHelper.WorkingTrack)
+                    if (!_freeformTrackHelper.HasTracks)
                     {
                         StartNewTrack(curve);
                     }
@@ -254,73 +254,42 @@ namespace Mapify.Editor.Tools
                     ApplySettingsToTrack(track);
                 }
 
-                // Set main track reference for compatibility
-                _freeformTrackHelper.WorkingTrack = _freeformTrackHelper.WorkingTracks[0];
-                _freeformTrackHelper.WorkingTrack.transform.parent.name = "Freeform Multi Track";
+                _freeformTrackHelper.WorkingTracks[0].transform.parent.name = "Freeform Multi Track";
             }
             else
             {
-                _freeformTrackHelper.WorkingTrack = TrackToolsCreator.CreateBezier(_currentParent,
+                Track track = TrackToolsCreator.CreateBezier(_currentParent,
                     curve[0], curve[1], curve[2], curve[3]);
 
+                _freeformTrackHelper.WorkingTracks = new Track[] { track };
                 _freeformTrackHelper.UndoIndex = Undo.GetCurrentGroup();
-                _freeformTrackHelper.WorkingTrack.name = "Freeform Track";
-                ApplySettingsToTrack(_freeformTrackHelper.WorkingTrack);
+                track.name = "Freeform Track";
+                ApplySettingsToTrack(track);
             }
         }
 
         private void ContinueTrack(Vector3[] curve)
         {
-            if (_multiTrackMode && _freeformTrackHelper.WorkingTracks != null)
-            {
-                // Continue all parallel tracks
-                // The main track (index 0) uses the curve as-is
-                // Parallel tracks need to be offset from their own last positions
+            SimpleBezier mainSegment = new SimpleBezier(curve[0], curve[1], curve[2], curve[3]);
+            Track[] tracks = _freeformTrackHelper.WorkingTracks;
 
-                for (int trackIndex = 0; trackIndex < _freeformTrackHelper.WorkingTracks.Length; trackIndex++)
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                SimpleBezier segment = mainSegment;
+
+                if (i > 0)
                 {
-                    Track track = _freeformTrackHelper.WorkingTracks[trackIndex];
-                    BezierCurve bezierCurve = track.Curve;
-
-                    if (trackIndex == 0)
-                    {
-                        // Main track - use the curve as-is
-                        bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-                        bezierCurve.Last().globalHandle2 = curve[1];
-                        bezierCurve.AddPointAt(curve[3]);
-                        bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-                        bezierCurve.Last().globalHandle1 = curve[2];
-                    }
-                    else
-                    {
-                        // Use the offsets saved at the start because the settings may have changed.
-                        var (isLeft, offset) = _freeformTrackHelper.ParallelOffsets[trackIndex - 1];
-
-                        // Use the main track's NEW segment to calculate offset using the improved OffsetBezier method
-                        SimpleBezier mainSegment = new SimpleBezier(curve[0], curve[1], curve[2], curve[3]);
-                        SimpleBezier offsetSegment = TrackToolsCreator.OffsetBezier(mainSegment, offset, isLeft);
-
-                        // Use the calculated offset bezier for all points
-                        Vector3 offsetP1 = offsetSegment.P1;
-                        Vector3 offsetP2 = offsetSegment.P2;
-                        Vector3 offsetP3 = offsetSegment.P3;
-
-                        bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-                        bezierCurve.Last().globalHandle2 = offsetP1;
-                        bezierCurve.AddPointAt(offsetP3);
-                        bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-                        bezierCurve.Last().globalHandle1 = offsetP2;
-                    }
+                    // Use the offsets saved at the start because the settings may have changed.
+                    var (toLeft, offset) = _freeformTrackHelper.ParallelOffsets[i - 1];
+                    segment = TrackToolsCreator.OffsetBezier(mainSegment, offset, toLeft);
                 }
-            }
-            else
-            {
-                BezierCurve track = _freeformTrackHelper.WorkingTrack.Curve;
-                track.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-                track.Last().globalHandle2 = curve[1];
-                track.AddPointAt(curve[3]);
-                track.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-                track.Last().globalHandle1 = curve[2];
+
+                BezierCurve bezierCurve = tracks[i].Curve;
+                bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
+                bezierCurve.Last().globalHandle2 = segment.P1;
+                bezierCurve.AddPointAt(segment.P3);
+                bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
+                bezierCurve.Last().globalHandle1 = segment.P2;
             }
         }
     }

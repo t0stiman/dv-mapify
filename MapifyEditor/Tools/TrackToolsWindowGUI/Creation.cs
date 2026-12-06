@@ -270,20 +270,14 @@ namespace Mapify.Editor.Tools
                 Undo.CollapseUndoOperations(_freeformTrackHelper.UndoIndex.Value);
             }
 
-            if (_freeformTrackHelper != null)
+            if (_freeformTrackHelper != null && _freeformTrackHelper.HasTracks)
             {
-                if (_multiTrackMode && _freeformTrackHelper.WorkingTracks != null && _freeformTrackHelper.WorkingTracks.Length > 0)
-                {
-                    // Select the parent container for multi-track
-                    if (_freeformTrackHelper.WorkingTracks[0] && _freeformTrackHelper.WorkingTracks[0].transform.parent)
-                    {
-                        Selection.activeGameObject = _freeformTrackHelper.WorkingTracks[0].transform.parent.gameObject;
-                    }
-                }
-                else if (_freeformTrackHelper.WorkingTrack)
-                {
-                    Selection.activeGameObject = _freeformTrackHelper.WorkingTrack.gameObject;
-                }
+                Track mainTrack = _freeformTrackHelper.WorkingTracks[0];
+
+                // Select the parent container for multi-track
+                Selection.activeGameObject = _multiTrackMode && mainTrack.transform.parent
+                    ? mainTrack.transform.parent.gameObject
+                    : mainTrack.gameObject;
             }
 
             _freeformTrackHelper = null;

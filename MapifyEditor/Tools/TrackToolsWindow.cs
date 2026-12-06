@@ -745,12 +745,12 @@ namespace Mapify.Editor.Tools
             public Vector3? StartHandle;
             public Vector3? Next;
             public Vector3? NextHandle;
-            public Track WorkingTrack;
-            public Track[] WorkingTracks; // For multi-track mode
+            public Track[] WorkingTracks; // Main track at index 0
             public (bool ToLeft, float Offset)[] ParallelOffsets; // Matches WorkingTracks without the main track
             public int? UndoIndex;
             public bool Locked;
 
+            public bool HasTracks => WorkingTracks.Length > 0 && WorkingTracks[0];
             public bool HasStart => Start.HasValue;
             public bool IsStartSnapped => StartHandle.HasValue;
             public bool IsNextSnapped => Next.HasValue;
@@ -762,9 +762,8 @@ namespace Mapify.Editor.Tools
                 StartHandle = null;
                 Next = null;
                 NextHandle = null;
-                WorkingTrack = null;
-                WorkingTracks = null;
-                ParallelOffsets = null;
+                WorkingTracks = new Track[0];
+                ParallelOffsets = new (bool ToLeft, float Offset)[0];
                 UndoIndex = null;
                 Locked = false;
             }
@@ -806,12 +805,7 @@ namespace Mapify.Editor.Tools
 
             public AttachPoint ToAttachPoint()
             {
-                if (WorkingTrack)
-                {
-                    return AttachPoint.FromBezierPoint(WorkingTrack.Curve.Last(), false);
-                }
-
-                if (WorkingTracks != null && WorkingTracks.Length > 0 && WorkingTracks[0])
+                if (HasTracks)
                 {
                     return AttachPoint.FromBezierPoint(WorkingTracks[0].Curve.Last(), false);
                 }
