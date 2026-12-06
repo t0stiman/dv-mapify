@@ -154,14 +154,25 @@ namespace Mapify.Editor
 
         private void SetupSnapColliders()
         {
-            if (!frontSnapCollider)
+            frontSnapCollider = EnsureSnapCollider(frontSnapCollider, _curve[0].gameObject);
+            rearSnapCollider = EnsureSnapCollider(rearSnapCollider, _curve.Last().gameObject);
+        }
+
+        // Points can be added or removed after the collider was created.
+        // The collider then sits on a point that is no longer the end point.
+        private static SphereCollider EnsureSnapCollider(SphereCollider snapCollider, GameObject endPoint)
+        {
+            if (snapCollider && snapCollider.gameObject == endPoint)
             {
-                frontSnapCollider = CreateSnapCollider(_curve[0].gameObject);
+                return snapCollider;
             }
-            if(!rearSnapCollider)
+
+            if (snapCollider)
             {
-                rearSnapCollider = CreateSnapCollider(_curve.Last().gameObject);
+                DestroyImmediate(snapCollider);
             }
+
+            return CreateSnapCollider(endPoint);
         }
 
         public static SphereCollider CreateSnapCollider(GameObject parent)
