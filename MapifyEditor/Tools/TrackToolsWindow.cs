@@ -185,10 +185,11 @@ namespace Mapify.Editor.Tools
             }
         }
 
-        public void CreateTrack(Vector3 position, Vector3 handle)
+        public void CreateTrack(Vector3 position, Vector3 handle, bool backwards = false)
         {
             Track t;
             GameObject go;
+            var (leftCount, rightCount) = GetParallelCounts(backwards);
 
             switch (_currentPiece)
             {
@@ -196,7 +197,7 @@ namespace Mapify.Editor.Tools
                     if (_multiTrackMode)
                     {
                         Track[] tracks = TrackToolsCreator.CreateStraightMulti(_currentParent, position, handle,
-                            _length, _endGrade, _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
+                            _length, _endGrade, leftCount, rightCount, _parallelTrackSpacing);
 
                         foreach (Track track in tracks)
                         {
@@ -220,7 +221,7 @@ namespace Mapify.Editor.Tools
                     {
                         Track[] tracks = TrackToolsCreator.CreateArcCurveMulti(_currentParent, position, handle,
                             _orientation, _radius, _arc, _maxArcPerPoint, _endGrade,
-                            _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
+                            leftCount, rightCount, _parallelTrackSpacing);
 
                         foreach (Track track in tracks)
                         {
@@ -279,9 +280,17 @@ namespace Mapify.Editor.Tools
             }
         }
 
-        private void CreateTrack(AttachPoint attachPoint)
+        private void CreateTrack(AttachPoint attachPoint, bool backwards = false)
         {
-            CreateTrack(attachPoint.Position, attachPoint.Handle);
+            CreateTrack(attachPoint.Position, attachPoint.Handle, backwards);
+        }
+
+        // Building from the start of a track goes against its direction of travel. Left and right swap there.
+        private (int Left, int Right) GetParallelCounts(bool backwards)
+        {
+            return backwards
+                ? (_parallelTracksRight, _parallelTracksLeft)
+                : (_parallelTracksLeft, _parallelTracksRight);
         }
 
         public void CreateSpecial(Vector3 attachPoint, Vector3 handlePosition)

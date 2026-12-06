@@ -171,7 +171,7 @@ namespace Mapify.Editor.Tools
                 if (_multiTrackMode)
                 {
                     AddParallelPreviews(_newCache,
-                        new SimpleBezier[] { new SimpleBezier(curve[0], curve[1], curve[2], curve[3]) });
+                        new SimpleBezier[] { new SimpleBezier(curve[0], curve[1], curve[2], curve[3]) }, false);
                 }
 
                 // Handle at the next position.
