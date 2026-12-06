@@ -339,58 +339,72 @@ namespace Mapify.Editor.Tools
         // Normal pieces
 
         /// <summary>
-        /// Instantiates a main <see cref="Track"/> from <paramref name="mainCurves"/> plus parallel copies of it,
-        /// grouped under a new container.
+        /// Instantiates a main <see cref="Track"/> and its parallel tracks under a new container.
         /// </summary>
         /// <param name="parent">The parent <see cref="Transform"/> for the container.</param>
-        /// <param name="containerName">Name of the container, the track count gets appended.</param>
+        /// <param name="containerName">Container name without the track count.</param>
         /// <param name="mainCurves">Consecutive bezier segments of the main track.</param>
-        /// <param name="trackCount">Number of parallel tracks per side (not including main track).</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
         /// <param name="spacing">Distance between parallel tracks.</param>
-        /// <param name="toLeft">Create tracks to the left side. Ignored when <paramref name="bothSides"/> is true.</param>
-        /// <param name="bothSides">Create tracks on both sides of the main track, right side first.</param>
-        /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
+        /// <returns>The main track at index 0 and the parallel tracks in the order of <see cref="GetParallelOffsets"/>.</returns>
         private static Track[] CreateParallelTracks(Transform parent, string containerName, SimpleBezier[] mainCurves,
-            int trackCount, float spacing, bool toLeft, bool bothSides)
+            int leftCount, int rightCount, float spacing)
         {
-            int totalTracks = bothSides ? (trackCount * 2 + 1) : (trackCount + 1);
-            Track[] tracks = new Track[totalTracks];
+            var offsets = GetParallelOffsets(leftCount, rightCount, spacing);
+            Track[] tracks = new Track[offsets.Length + 1];
 
-            GameObject container = new GameObject($"{containerName}[{totalTracks} tracks]");
+            GameObject container = new GameObject($"{containerName}[{tracks.Length} tracks]");
             container.transform.parent = parent;
             container.transform.position = mainCurves[0].P0;
 
             tracks[0] = CreateTrackFromCurves("Track 0 (Main)", container.transform, mainCurves);
 
-            int trackIndex = 1;
-
-            void CreateSide(bool left)
+            for (int i = 0; i < offsets.Length; i++)
             {
-                for (int i = 1; i <= trackCount; i++)
-                {
-                    SimpleBezier[] offsetCurves = new SimpleBezier[mainCurves.Length];
-                    for (int j = 0; j < mainCurves.Length; j++)
-                    {
-                        offsetCurves[j] = OffsetBezier(mainCurves[j], spacing * i, left);
-                    }
+                var (toLeft, offset) = offsets[i];
+                int sideIndex = toLeft ? i - rightCount + 1 : i + 1;
 
-                    tracks[trackIndex] = CreateTrackFromCurves($"Track {trackIndex} ({(left ? "Left" : "Right")} {i})",
-                        container.transform, offsetCurves);
-                    trackIndex++;
-                }
-            }
-
-            if (bothSides)
-            {
-                CreateSide(false);
-                CreateSide(true);
-            }
-            else
-            {
-                CreateSide(toLeft);
+                tracks[i + 1] = CreateTrackFromCurves($"Track {i + 1} ({(toLeft ? "Left" : "Right")} {sideIndex})",
+                    container.transform, OffsetBeziers(mainCurves, offset, toLeft));
             }
 
             return tracks;
+        }
+
+        /// <summary>
+        /// Side and distance from the main track of every parallel track. Right side tracks come first.
+        /// </summary>
+        public static (bool ToLeft, float Offset)[] GetParallelOffsets(int leftCount, int rightCount, float spacing)
+        {
+            var offsets = new (bool ToLeft, float Offset)[leftCount + rightCount];
+
+            for (int i = 0; i < rightCount; i++)
+            {
+                offsets[i] = (false, spacing * (i + 1));
+            }
+
+            for (int i = 0; i < leftCount; i++)
+            {
+                offsets[rightCount + i] = (true, spacing * (i + 1));
+            }
+
+            return offsets;
+        }
+
+        /// <summary>
+        /// Offsets every segment of a multi-segment curve with <see cref="OffsetBezier"/>.
+        /// </summary>
+        public static SimpleBezier[] OffsetBeziers(SimpleBezier[] curves, float offset, bool toLeft)
+        {
+            SimpleBezier[] result = new SimpleBezier[curves.Length];
+
+            for (int i = 0; i < curves.Length; i++)
+            {
+                result[i] = OffsetBezier(curves[i], offset, toLeft);
+            }
+
+            return result;
         }
 
         /// <summary>
@@ -455,18 +469,17 @@ namespace Mapify.Editor.Tools
         /// <param name="handlePosition">Handle of the attachment point for the main track.</param>
         /// <param name="length">Horizontal length for the tracks.</param>
         /// <param name="endGrade">Grade at the end of the tracks.</param>
-        /// <param name="trackCount">Number of parallel tracks (not including main track).</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
         /// <param name="spacing">Distance between parallel tracks.</param>
-        /// <param name="toLeft">Create tracks to the left side.</param>
-        /// <param name="bothSides">Create tracks on both sides of the main track.</param>
         /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
         public static Track[] CreateStraightMulti(Transform parent, Vector3 attachPoint, Vector3 handlePosition,
-            float length, float endGrade, int trackCount, float spacing, bool toLeft, bool bothSides)
+            float length, float endGrade, int leftCount, int rightCount, float spacing)
         {
             var mainCurves = GenerateStraightBezier(attachPoint, handlePosition, length, endGrade);
 
             return CreateParallelTracks(parent, $"[Straight Multi][{length}m]", mainCurves,
-                trackCount, spacing, toLeft, bothSides);
+                leftCount, rightCount, spacing);
         }
 
         /// <summary>
@@ -541,19 +554,18 @@ namespace Mapify.Editor.Tools
         /// <param name="arc">Arc in degrees.</param>
         /// <param name="maxArc">Maximum arc allowed before the curve needs to be divided into multiple parts.</param>
         /// <param name="endGrade">The grade at the end of the tracks.</param>
-        /// <param name="trackCount">Number of parallel tracks (not including main track).</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
         /// <param name="spacing">Distance between parallel tracks.</param>
-        /// <param name="toLeft">Create tracks to the left side.</param>
-        /// <param name="bothSides">Create tracks on both sides of the main track.</param>
         /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
         public static Track[] CreateArcCurveMulti(Transform parent, Vector3 attachPoint, Vector3 handlePosition,
             TrackOrientation orientation, float radius, float arc, float maxArc, float endGrade,
-            int trackCount, float spacing, bool toLeft, bool bothSides)
+            int leftCount, int rightCount, float spacing)
         {
             var mainCurves = GenerateCurveBeziers(attachPoint, handlePosition, orientation, radius, arc, maxArc, endGrade);
 
             return CreateParallelTracks(parent, $"[Arc Curve Multi {orientation}][R{radius}m][{arc}°]", mainCurves,
-                trackCount, spacing, toLeft, bothSides);
+                leftCount, rightCount, spacing);
         }
 
         // Switches.
@@ -1649,17 +1661,16 @@ namespace Mapify.Editor.Tools
         /// <param name="p1">The handle at the starting point.</param>
         /// <param name="p2">The handle at the ending point.</param>
         /// <param name="p3">The ending point of the main track.</param>
-        /// <param name="trackCount">Number of parallel tracks (not including main track).</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
         /// <param name="spacing">Distance between parallel tracks.</param>
-        /// <param name="toLeft">Create tracks to the left side.</param>
-        /// <param name="bothSides">Create tracks on both sides of the main track.</param>
         /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
         public static Track[] CreateBezierMulti(Transform parent, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3,
-            int trackCount, float spacing, bool toLeft, bool bothSides)
+            int leftCount, int rightCount, float spacing)
         {
             var mainCurves = new SimpleBezier[] { new SimpleBezier(p0, p1, p2, p3) };
 
-            return CreateParallelTracks(parent, "[Bezier Multi]", mainCurves, trackCount, spacing, toLeft, bothSides);
+            return CreateParallelTracks(parent, "[Bezier Multi]", mainCurves, leftCount, rightCount, spacing);
         }
     }
 }

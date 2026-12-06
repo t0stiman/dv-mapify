@@ -23,10 +23,9 @@ namespace Mapify.Editor.Tools
 
         // Multi-track options.
         private bool _multiTrackMode = false;
-        private int _parallelTrackCount = 1;
+        private int _parallelTracksLeft = 0;
+        private int _parallelTracksRight = 1;
         private float _parallelTrackSpacing = 4.5f;
-        private TrackOrientation _parallelTrackSide = TrackOrientation.Right;
-        private bool _parallelBothSides = false;
 
         // Options used in multiple pieces.
         private TrackOrientation _orientation;
@@ -174,26 +173,30 @@ namespace Mapify.Editor.Tools
             {
                 EditorGUI.indentLevel++;
 
-                _parallelBothSides = EditorGUILayout.Toggle(
-                    new GUIContent("Both sides", "Create tracks on both sides of the main track"),
-                    _parallelBothSides);
+                _parallelTracksLeft = EditorGUILayout.IntSlider(
+                    new GUIContent("Tracks left", "Number of parallel tracks on the left side, in the direction of travel"),
+                    _parallelTracksLeft, 0, 19);
 
-                if (!_parallelBothSides)
+                _parallelTracksRight = EditorGUILayout.IntSlider(
+                    new GUIContent("Tracks right", "Number of parallel tracks on the right side, in the direction of travel"),
+                    _parallelTracksRight, 0, 19);
+
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+
+                if (GUILayout.Button(new GUIContent("Swap sides", "Swaps the track counts of the left and right side"),
+                    GUILayout.MaxWidth(140)))
                 {
-                    _parallelTrackSide = DrawOrientationGUI("Track side",
-                        "Which side to create parallel tracks", _parallelTrackSide);
+                    (_parallelTracksLeft, _parallelTracksRight) = (_parallelTracksRight, _parallelTracksLeft);
                 }
 
-                _parallelTrackCount = EditorGUILayout.IntSlider(
-                    new GUIContent("Track count", "Number of parallel tracks (excluding main track)"),
-                    _parallelTrackCount, 1, 19);
+                EditorGUILayout.EndHorizontal();
 
                 _parallelTrackSpacing = EditorGUILayout.FloatField(
                     new GUIContent("Track spacing", "Distance between parallel tracks in meters"),
                     _parallelTrackSpacing);
 
-                // Show total track count
-                int totalTracks = _parallelBothSides ? (_parallelTrackCount * 2 + 1) : (_parallelTrackCount + 1);
+                int totalTracks = _parallelTracksLeft + _parallelTracksRight + 1;
                 EditorGUILayout.LabelField("Total tracks", totalTracks.ToString());
 
                 EditorGUI.indentLevel--;

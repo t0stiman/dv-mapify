@@ -170,39 +170,8 @@ namespace Mapify.Editor.Tools
                 // If multi-track mode is enabled, preview parallel tracks
                 if (_multiTrackMode)
                 {
-                    SimpleBezier mainBezier = new SimpleBezier(curve[0], curve[1], curve[2], curve[3]);
-
-                    // Preview tracks on the right side (or only side if not both)
-                    for (int i = 1; i <= _parallelTrackCount; i++)
-                    {
-                        float offset = _parallelTrackSpacing * i;
-                        SimpleBezier offsetBezier = TrackToolsCreator.OffsetBezier(mainBezier, offset,
-                            _parallelBothSides ? false : (_parallelTrackSide == TrackOrientation.Left));
-
-                        Vector3[] parallelCurve = new Vector3[] { offsetBezier.P0, offsetBezier.P1, offsetBezier.P2, offsetBezier.P3 };
-                        AttachPoint parallelAp = new AttachPoint(offsetBezier.P0, offsetBezier.P1);
-
-                        _newCache.Add(new PreviewPointCache(parallelAp));
-                        _newCache[_newCache.Count - 1].Lines = new Vector3[][] { MathHelper.SampleBezier(parallelCurve, _sampleCount) };
-                        _newCache[_newCache.Count - 1].DrawButton = false;
-                    }
-
-                    // Preview tracks on the left side if both sides enabled
-                    if (_parallelBothSides)
-                    {
-                        for (int i = 1; i <= _parallelTrackCount; i++)
-                        {
-                            float offset = _parallelTrackSpacing * i;
-                            SimpleBezier offsetBezier = TrackToolsCreator.OffsetBezier(mainBezier, offset, true);
-
-                            Vector3[] parallelCurve = new Vector3[] { offsetBezier.P0, offsetBezier.P1, offsetBezier.P2, offsetBezier.P3 };
-                            AttachPoint parallelAp = new AttachPoint(offsetBezier.P0, offsetBezier.P1);
-
-                            _newCache.Add(new PreviewPointCache(parallelAp));
-                            _newCache[_newCache.Count - 1].Lines = new Vector3[][] { MathHelper.SampleBezier(parallelCurve, _sampleCount) };
-                            _newCache[_newCache.Count - 1].DrawButton = false;
-                        }
-                    }
+                    AddParallelPreviews(_newCache,
+                        new SimpleBezier[] { new SimpleBezier(curve[0], curve[1], curve[2], curve[3]) });
                 }
 
                 // Handle at the next position.
@@ -273,8 +242,9 @@ namespace Mapify.Editor.Tools
             {
                 _freeformTrackHelper.WorkingTracks = TrackToolsCreator.CreateBezierMulti(_currentParent,
                     curve[0], curve[1], curve[2], curve[3],
-                    _parallelTrackCount, _parallelTrackSpacing,
-                    _parallelTrackSide == TrackOrientation.Left, _parallelBothSides);
+                    _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
+                _freeformTrackHelper.ParallelOffsets = TrackToolsCreator.GetParallelOffsets(
+                    _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
 
                 _freeformTrackHelper.UndoIndex = Undo.GetCurrentGroup();
 
@@ -323,32 +293,8 @@ namespace Mapify.Editor.Tools
                     }
                     else
                     {
-                        // Calculate which side and offset amount
-                        bool isLeft;
-                        int sideIndex;
-
-                        if (_parallelBothSides)
-                        {
-                            // Right side tracks: 1 to _parallelTrackCount
-                            // Left side tracks: _parallelTrackCount+1 to _parallelTrackCount*2
-                            if (trackIndex <= _parallelTrackCount)
-                            {
-                                isLeft = false;
-                                sideIndex = trackIndex;
-                            }
-                            else
-                            {
-                                isLeft = true;
-                                sideIndex = trackIndex - _parallelTrackCount;
-                            }
-                        }
-                        else
-                        {
-                            isLeft = _parallelTrackSide == TrackOrientation.Left;
-                            sideIndex = trackIndex;
-                        }
-
-                        float offset = _parallelTrackSpacing * sideIndex;
+                        // Use the offsets saved at the start because the settings may have changed.
+                        var (isLeft, offset) = _freeformTrackHelper.ParallelOffsets[trackIndex - 1];
 
                         // Use the main track's NEW segment to calculate offset using the improved OffsetBezier method
                         SimpleBezier mainSegment = new SimpleBezier(curve[0], curve[1], curve[2], curve[3]);
