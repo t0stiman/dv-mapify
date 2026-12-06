@@ -196,8 +196,7 @@ namespace Mapify.Editor.Tools
                     if (_multiTrackMode)
                     {
                         Track[] tracks = TrackToolsCreator.CreateStraightMulti(_currentParent, position, handle,
-                            _length, _endGrade, _parallelTrackCount, _parallelTrackSpacing,
-                            _parallelTrackSide == TrackOrientation.Left, _parallelBothSides);
+                            _length, _endGrade, _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
 
                         foreach (Track track in tracks)
                         {
@@ -221,8 +220,7 @@ namespace Mapify.Editor.Tools
                     {
                         Track[] tracks = TrackToolsCreator.CreateArcCurveMulti(_currentParent, position, handle,
                             _orientation, _radius, _arc, _maxArcPerPoint, _endGrade,
-                            _parallelTrackCount, _parallelTrackSpacing,
-                            _parallelTrackSide == TrackOrientation.Left, _parallelBothSides);
+                            _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
 
                         foreach (Track track in tracks)
                         {
@@ -748,6 +746,7 @@ namespace Mapify.Editor.Tools
             public Vector3? NextHandle;
             public Track WorkingTrack;
             public Track[] WorkingTracks; // For multi-track mode
+            public (bool ToLeft, float Offset)[] ParallelOffsets; // Matches WorkingTracks without the main track
             public int? UndoIndex;
             public bool Locked;
 
@@ -764,6 +763,7 @@ namespace Mapify.Editor.Tools
                 NextHandle = null;
                 WorkingTrack = null;
                 WorkingTracks = null;
+                ParallelOffsets = null;
                 UndoIndex = null;
                 Locked = false;
             }
