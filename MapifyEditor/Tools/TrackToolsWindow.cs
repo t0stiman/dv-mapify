@@ -185,26 +185,60 @@ namespace Mapify.Editor.Tools
             }
         }
 
-        public void CreateTrack(Vector3 position, Vector3 handle)
+        public void CreateTrack(Vector3 position, Vector3 handle, bool backwards = false)
         {
             Track t;
             GameObject go;
+            var (leftCount, rightCount) = GetParallelCounts(backwards);
 
             switch (_currentPiece)
             {
                 case TrackPiece.Straight:
-                    t = TrackToolsCreator.CreateStraight(_currentParent, position, handle,
-                        _length, _endGrade);
-                    ApplySettingsToTrack(t);
-                    SelectTrack(t);
-                    Undo.RegisterCreatedObjectUndo(t.gameObject, "Created Straight");
+                    if (_multiTrackMode)
+                    {
+                        Track[] tracks = TrackToolsCreator.CreateStraightMulti(_currentParent, position, handle,
+                            _length, _endGrade, leftCount, rightCount, _parallelTrackSpacing);
+
+                        foreach (Track track in tracks)
+                        {
+                            ApplySettingsToTrack(track);
+                        }
+
+                        SelectGameObject(tracks[0].transform.parent.gameObject);
+                        Undo.RegisterCreatedObjectUndo(tracks[0].transform.parent.gameObject, "Created Multi Straight");
+                    }
+                    else
+                    {
+                        t = TrackToolsCreator.CreateStraight(_currentParent, position, handle,
+                            _length, _endGrade);
+                        ApplySettingsToTrack(t);
+                        SelectTrack(t);
+                        Undo.RegisterCreatedObjectUndo(t.gameObject, "Created Straight");
+                    }
                     break;
                 case TrackPiece.Curve:
-                    t = TrackToolsCreator.CreateArcCurve(_currentParent, position, handle, _orientation,
-                        _radius, _arc, _maxArcPerPoint, _endGrade);
-                    ApplySettingsToTrack(t);
-                    SelectTrack(t);
-                    Undo.RegisterCreatedObjectUndo(t.gameObject, "Created Curve");
+                    if (_multiTrackMode)
+                    {
+                        Track[] tracks = TrackToolsCreator.CreateArcCurveMulti(_currentParent, position, handle,
+                            _orientation, _radius, _arc, _maxArcPerPoint, _endGrade,
+                            leftCount, rightCount, _parallelTrackSpacing);
+
+                        foreach (Track track in tracks)
+                        {
+                            ApplySettingsToTrack(track);
+                        }
+
+                        SelectGameObject(tracks[0].transform.parent.gameObject);
+                        Undo.RegisterCreatedObjectUndo(tracks[0].transform.parent.gameObject, "Created Multi Curve");
+                    }
+                    else
+                    {
+                        t = TrackToolsCreator.CreateArcCurve(_currentParent, position, handle, _orientation,
+                            _radius, _arc, _maxArcPerPoint, _endGrade);
+                        ApplySettingsToTrack(t);
+                        SelectTrack(t);
+                        Undo.RegisterCreatedObjectUndo(t.gameObject, "Created Curve");
+                    }
                     break;
                 case TrackPiece.Switch:
                     if (_switchType == SwitchType.Vanilla)
@@ -246,9 +280,17 @@ namespace Mapify.Editor.Tools
             }
         }
 
-        private void CreateTrack(AttachPoint attachPoint)
+        private void CreateTrack(AttachPoint attachPoint, bool backwards = false)
         {
-            CreateTrack(attachPoint.Position, attachPoint.Handle);
+            CreateTrack(attachPoint.Position, attachPoint.Handle, backwards);
+        }
+
+        // Building from the start of a track goes against its direction of travel. Left and right swap there.
+        private (int Left, int Right) GetParallelCounts(bool backwards)
+        {
+            return backwards
+                ? (_parallelTracksRight, _parallelTracksLeft)
+                : (_parallelTracksLeft, _parallelTracksRight);
         }
 
         public void CreateSpecial(Vector3 attachPoint, Vector3 handlePosition)
@@ -561,6 +603,7 @@ namespace Mapify.Editor.Tools
 
             _lengthMultiplier = Mathf.Max(_lengthMultiplier, 0);
             _switchDistance = Mathf.Max(_switchDistance, 0);
+            _parallelTrackSpacing = Mathf.Max(_parallelTrackSpacing, 0);
 
             _sampleCount = Mathf.Clamp(_sampleCount, 2, 64);
         }
@@ -610,7 +653,11 @@ namespace Mapify.Editor.Tools
 
         private void ApplySettingsToTrack(Track t)
         {
-            t.transform.parent = _currentParent;
+            // Only set parent if the track doesn't already have one (to preserve container hierarchy)
+            if (t.transform.parent == null)
+            {
+                t.transform.parent = _currentParent;
+            }
             t.age = _trackAge;
             t.generateSigns = _generateSigns;
             t.generateBallast = _generateBallast;
@@ -707,10 +754,12 @@ namespace Mapify.Editor.Tools
             public Vector3? StartHandle;
             public Vector3? Next;
             public Vector3? NextHandle;
-            public Track WorkingTrack;
+            public Track[] WorkingTracks; // Main track at index 0
+            public (bool ToLeft, float Offset)[] ParallelOffsets; // Matches WorkingTracks without the main track
             public int? UndoIndex;
             public bool Locked;
 
+            public bool HasTracks => WorkingTracks.Length > 0 && WorkingTracks[0];
             public bool HasStart => Start.HasValue;
             public bool IsStartSnapped => StartHandle.HasValue;
             public bool IsNextSnapped => Next.HasValue;
@@ -722,7 +771,8 @@ namespace Mapify.Editor.Tools
                 StartHandle = null;
                 Next = null;
                 NextHandle = null;
-                WorkingTrack = null;
+                WorkingTracks = new Track[0];
+                ParallelOffsets = new (bool ToLeft, float Offset)[0];
                 UndoIndex = null;
                 Locked = false;
             }
@@ -764,9 +814,9 @@ namespace Mapify.Editor.Tools
 
             public AttachPoint ToAttachPoint()
             {
-                if (WorkingTrack)
+                if (HasTracks)
                 {
-                    return AttachPoint.FromBezierPoint(WorkingTrack.Curve.Last(), false);
+                    return AttachPoint.FromBezierPoint(WorkingTracks[0].Curve.Last(), false);
                 }
 
                 if (!Start.HasValue)

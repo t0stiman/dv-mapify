@@ -79,6 +79,14 @@ namespace Mapify.Editor.Tools
                     FillCache(ref _newCache);
                     FillCache(ref _nextCache);
                     FillCache(ref _backCache);
+
+                    if (_multiTrackMode)
+                    {
+                        AddMultiTrackStraightPreviews(ref _newCache, false);
+                        AddMultiTrackStraightPreviews(ref _nextCache, false);
+                        AddMultiTrackStraightPreviews(ref _backCache, true);
+                    }
+
                     break;
 
                     void FillCache(ref List<PreviewPointCache> caches)
@@ -91,12 +99,31 @@ namespace Mapify.Editor.Tools
                                 _length, _endGrade, out cache.Points, _sampleCount) };
                         }
                     }
+
+                    void AddMultiTrackStraightPreviews(ref List<PreviewPointCache> caches, bool backwards)
+                    {
+                        int originalCount = caches.Count;
+
+                        for (int c = 0; c < originalCount; c++)
+                        {
+                            AddParallelPreviews(caches, TrackToolsCreator.GenerateStraightBezier(
+                                caches[c].Attach.Position, caches[c].Attach.Handle, _length, _endGrade), backwards);
+                        }
+                    }
                 }
                 case TrackPiece.Curve:
                 {
                     FillCache(ref _newCache);
                     FillCache(ref _nextCache);
                     FillCache(ref _backCache);
+
+                    if (_multiTrackMode)
+                    {
+                        AddMultiTrackCurvePreviews(ref _newCache, false);
+                        AddMultiTrackCurvePreviews(ref _nextCache, false);
+                        AddMultiTrackCurvePreviews(ref _backCache, true);
+                    }
+
                     break;
 
                     void FillCache(ref List<PreviewPointCache> caches)
@@ -109,6 +136,18 @@ namespace Mapify.Editor.Tools
                                     cache.Attach.Position, cache.Attach.Handle,
                                     _orientation, _radius, _arc, _maxArcPerPoint, _endGrade, out cache.Points, _sampleCount)
                             };
+                        }
+                    }
+
+                    void AddMultiTrackCurvePreviews(ref List<PreviewPointCache> caches, bool backwards)
+                    {
+                        int originalCount = caches.Count;
+
+                        for (int c = 0; c < originalCount; c++)
+                        {
+                            AddParallelPreviews(caches, TrackToolsCreator.GenerateCurveBeziers(
+                                caches[c].Attach.Position, caches[c].Attach.Handle,
+                                _orientation, _radius, _arc, _maxArcPerPoint, _endGrade), backwards);
                         }
                     }
                 }
@@ -334,6 +373,28 @@ namespace Mapify.Editor.Tools
                         }
                     }
                 }
+            }
+        }
+
+        // Adds a preview without a creation button for every parallel track of the main curve.
+        private void AddParallelPreviews(List<PreviewPointCache> caches, SimpleBezier[] mainCurves, bool backwards)
+        {
+            var (leftCount, rightCount) = GetParallelCounts(backwards);
+
+            foreach (var (toLeft, offset) in TrackToolsCreator.GetParallelOffsets(leftCount, rightCount, _parallelTrackSpacing))
+            {
+                SimpleBezier[] offsetCurves = TrackToolsCreator.OffsetBeziers(mainCurves, offset, toLeft);
+                List<Vector3> points = new List<Vector3>();
+
+                foreach (SimpleBezier curve in offsetCurves)
+                {
+                    points.AddRange(curve.Sample(_sampleCount));
+                }
+
+                var previewCache = new PreviewPointCache(new AttachPoint(offsetCurves[0].P0, offsetCurves[0].P1));
+                previewCache.Lines = new[] { points.ToArray() };
+                previewCache.DrawButton = false;
+                caches.Add(previewCache);
             }
         }
 

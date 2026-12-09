@@ -1,6 +1,7 @@
 using Mapify.Editor.Utils;
 using UnityEditor;
 using UnityEngine;
+using static Mapify.Editor.Tools.ToolEnums;
 
 #if UNITY_EDITOR
 namespace Mapify.Editor.Tools
@@ -166,6 +167,13 @@ namespace Mapify.Editor.Tools
                 _newCache[0].Lines = new Vector3[][] { MathHelper.SampleBezier(curve, _sampleCount) };
                 _newCache[0].DrawButton = false;
 
+                // If multi-track mode is enabled, preview parallel tracks
+                if (_multiTrackMode)
+                {
+                    AddParallelPreviews(_newCache,
+                        new SimpleBezier[] { new SimpleBezier(curve[0], curve[1], curve[2], curve[3]) }, false);
+                }
+
                 // Handle at the next position.
                 _nextCache.Add(new PreviewPointCache(ap));
                 _nextCache[0].Lines = new Vector3[][] { new Vector3[] { curve[0], curve[1] } };
@@ -183,9 +191,9 @@ namespace Mapify.Editor.Tools
                 DrawCurveGrades(curve, false, _sampleCount);
 
                 // If there's a track already created, draw the extra stuff as if it was selected.
-                if (_freeformTrackHelper.WorkingTrack)
+                if (_freeformTrackHelper.HasTracks)
                 {
-                    DrawTrackExtraPreviews(scene, _freeformTrackHelper.WorkingTrack, _zTestTrack, _sampleCount);
+                    DrawTrackExtraPreviews(scene, _freeformTrackHelper.WorkingTracks[0], _zTestTrack, _sampleCount);
                 }
             }
             else
@@ -206,7 +214,7 @@ namespace Mapify.Editor.Tools
                 else
                 {
                     // If there's no track yet...
-                    if (!_freeformTrackHelper.WorkingTrack)
+                    if (!_freeformTrackHelper.HasTracks)
                     {
                         StartNewTrack(curve);
                     }
@@ -230,22 +238,59 @@ namespace Mapify.Editor.Tools
         // Create a track from the curve.
         private void StartNewTrack(Vector3[] curve)
         {
-            _freeformTrackHelper.WorkingTrack = TrackToolsCreator.CreateBezier(_currentParent,
-                curve[0], curve[1], curve[2], curve[3]);
+            if (_multiTrackMode)
+            {
+                _freeformTrackHelper.WorkingTracks = TrackToolsCreator.CreateBezierMulti(_currentParent,
+                    curve[0], curve[1], curve[2], curve[3],
+                    _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
+                _freeformTrackHelper.ParallelOffsets = TrackToolsCreator.GetParallelOffsets(
+                    _parallelTracksLeft, _parallelTracksRight, _parallelTrackSpacing);
 
-            _freeformTrackHelper.UndoIndex = Undo.GetCurrentGroup();
-            _freeformTrackHelper.WorkingTrack.name = "Freeform Track";
-            ApplySettingsToTrack(_freeformTrackHelper.WorkingTrack);
+                _freeformTrackHelper.UndoIndex = Undo.GetCurrentGroup();
+
+                // Apply settings to all tracks
+                foreach (Track track in _freeformTrackHelper.WorkingTracks)
+                {
+                    ApplySettingsToTrack(track);
+                }
+
+                _freeformTrackHelper.WorkingTracks[0].transform.parent.name = "Freeform Multi Track";
+            }
+            else
+            {
+                Track track = TrackToolsCreator.CreateBezier(_currentParent,
+                    curve[0], curve[1], curve[2], curve[3]);
+
+                _freeformTrackHelper.WorkingTracks = new Track[] { track };
+                _freeformTrackHelper.UndoIndex = Undo.GetCurrentGroup();
+                track.name = "Freeform Track";
+                ApplySettingsToTrack(track);
+            }
         }
 
         private void ContinueTrack(Vector3[] curve)
         {
-            BezierCurve track = _freeformTrackHelper.WorkingTrack.Curve;
-            track.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-            track.Last().globalHandle2 = curve[1];
-            track.AddPointAt(curve[3]);
-            track.Last().handleStyle = BezierPoint.HandleStyle.Broken;
-            track.Last().globalHandle1 = curve[2];
+            SimpleBezier mainSegment = new SimpleBezier(curve[0], curve[1], curve[2], curve[3]);
+            Track[] tracks = _freeformTrackHelper.WorkingTracks;
+
+            for (int i = 0; i < tracks.Length; i++)
+            {
+                SimpleBezier segment = mainSegment;
+
+                if (i > 0)
+                {
+                    // Use the offsets saved at the start because the settings may have changed.
+                    var (toLeft, offset) = _freeformTrackHelper.ParallelOffsets[i - 1];
+                    segment = TrackToolsCreator.OffsetBezier(mainSegment, offset, toLeft);
+                }
+
+                BezierCurve bezierCurve = tracks[i].Curve;
+                bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
+                bezierCurve.Last().globalHandle2 = segment.P1;
+                bezierCurve.AddPointAt(segment.P3);
+                bezierCurve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
+                bezierCurve.Last().globalHandle1 = segment.P2;
+            }
         }
     }
 }

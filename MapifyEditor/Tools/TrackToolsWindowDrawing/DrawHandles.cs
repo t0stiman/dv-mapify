@@ -145,7 +145,7 @@ namespace Mapify.Editor.Tools
                 if (GUI.Button(new Rect(GetButtonPositionForAttachPoint(cache.Attach), _buttonSize),
                     new GUIContent(cache.Tooltip, "Previous track")))
                 {
-                    CreateTrack(cache.Attach);
+                    CreateTrack(cache.Attach, true);
                 }
             }
 

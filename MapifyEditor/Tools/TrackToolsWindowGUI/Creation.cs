@@ -21,6 +21,12 @@ namespace Mapify.Editor.Tools
         private bool _generateBallast = true;
         private bool _generateSleepers = true;
 
+        // Multi-track options.
+        private bool _multiTrackMode = false;
+        private int _parallelTracksLeft = 0;
+        private int _parallelTracksRight = 1;
+        private float _parallelTrackSpacing = 4.5f;
+
         // Options used in multiple pieces.
         private TrackOrientation _orientation;
         private float _endGrade = 0.0f;
@@ -156,6 +162,47 @@ namespace Mapify.Editor.Tools
                 _generateSleepers);
 
             EditorGUILayout.Space();
+            EditorHelper.Separator();
+
+            // Multi-track mode options
+            _multiTrackMode = EditorGUILayout.Toggle(
+                new GUIContent("Multi-track mode", "Create multiple parallel tracks at once"),
+                _multiTrackMode);
+
+            if (_multiTrackMode)
+            {
+                EditorGUI.indentLevel++;
+
+                _parallelTracksLeft = EditorGUILayout.IntSlider(
+                    new GUIContent("Tracks left", "Number of parallel tracks on the left side, in the direction of travel"),
+                    _parallelTracksLeft, 0, 19);
+
+                _parallelTracksRight = EditorGUILayout.IntSlider(
+                    new GUIContent("Tracks right", "Number of parallel tracks on the right side, in the direction of travel"),
+                    _parallelTracksRight, 0, 19);
+
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+
+                if (GUILayout.Button(new GUIContent("Swap sides", "Swaps the track counts of the left and right side"),
+                    GUILayout.MaxWidth(140)))
+                {
+                    (_parallelTracksLeft, _parallelTracksRight) = (_parallelTracksRight, _parallelTracksLeft);
+                }
+
+                EditorGUILayout.EndHorizontal();
+
+                _parallelTrackSpacing = EditorGUILayout.FloatField(
+                    new GUIContent("Track spacing", "Distance between parallel tracks in meters"),
+                    _parallelTrackSpacing);
+
+                int totalTracks = _parallelTracksLeft + _parallelTracksRight + 1;
+                EditorGUILayout.LabelField("Total tracks", totalTracks.ToString());
+
+                EditorGUI.indentLevel--;
+            }
+
+            EditorGUILayout.Space();
         }
 
         private void DrawCreationFreeformOptions()
@@ -223,9 +270,14 @@ namespace Mapify.Editor.Tools
                 Undo.CollapseUndoOperations(_freeformTrackHelper.UndoIndex.Value);
             }
 
-            if (_freeformTrackHelper != null && _freeformTrackHelper.WorkingTrack)
+            if (_freeformTrackHelper != null && _freeformTrackHelper.HasTracks)
             {
-                Selection.activeGameObject = _freeformTrackHelper.WorkingTrack.gameObject;
+                Track mainTrack = _freeformTrackHelper.WorkingTracks[0];
+
+                // Select the parent container for multi-track
+                Selection.activeGameObject = _multiTrackMode && mainTrack.transform.parent
+                    ? mainTrack.transform.parent.gameObject
+                    : mainTrack.gameObject;
             }
 
             _freeformTrackHelper = null;
@@ -239,6 +291,13 @@ namespace Mapify.Editor.Tools
             _currentPiece = (TrackPiece)GUILayout.SelectionGrid((int)_currentPiece, _pieceContents, 6, EditorStyles.miniButtonMid);
             GUI.backgroundColor = Color.white;
             EditorGUILayout.Space();
+
+            // Show warning if multi-track mode is enabled but not supported for current piece
+            if (_multiTrackMode && _currentPiece != TrackPiece.Straight && _currentPiece != TrackPiece.Curve)
+            {
+                EditorGUILayout.HelpBox("Multi-track mode is currently only supported for Straight and Curve pieces. " +
+                    "Switches, Yards, Turntables, and Special pieces will be created as single tracks.", MessageType.Info);
+            }
 
             switch (_currentPiece)
             {
