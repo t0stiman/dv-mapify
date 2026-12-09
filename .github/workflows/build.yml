@@ -9,37 +9,66 @@ on:
       - master
       - development
 
-  pull_request:
-    branches:
-      - master
-      - development
+  pull_request_target:
+    branches: [ master, development ]
 
-env:
-  DL_USER: ${{ secrets.DL_USER }}
-  DL_PASS: ${{ secrets.DL_PASS }}
+permissions: {}
 
 jobs:
+
+  # Download game DLLs. Separate job because secrets can't be used on PRs from forks.
+  setup:
+    # only run on the main repo, not forks
+    if: github.repository == 't0stiman/dv-mapify'
+    cache-mode: write
+
+    outputs:
+      cache-key: ${{ steps.key.outputs.key }}
+
+    runs-on: ubuntu-latest
+    steps:
+      - id: key
+        run: echo "key=dlls-${{ github.run_id }}-${{ github.run_attempt }}-$(uuidgen)" >> "$GITHUB_OUTPUT"
+
+      - name: Download game DLLs
+        env:
+          DL_USER: ${{ secrets.DL_USER }}
+          DL_PASS: ${{ secrets.DL_PASS }}
+        run: |
+          curl -fL -u "$DL_USER:$DL_PASS" -o derailvalley.zip https://tostiman.com/steam/derailvalley.zip
+          unzip derailvalley.zip -d dlls
+          curl -fL -u "$DL_USER:$DL_PASS" -o dlls/UnityEditor.dll https://tostiman.com/steam/unity/2019.4.40f1/UnityEditor.dll
+
+      - name: Cache game DLLs
+        uses: actions/cache/save@v5
+        with:
+          path: dlls
+          key: ${{ steps.key.outputs.key }}
+
   build:
     # only run on the main repo, not forks
     if: github.repository == 't0stiman/dv-mapify'
+    needs: setup
     runs-on: ubuntu-latest
+    cache-mode: read
+    permissions:
+      contents: read
 
     steps:
+      # build the mod
       - uses: actions/checkout@v7
         with:
+          allow-unsafe-pr-checkout: true
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
           lfs: true
 
-      # build the mod
-
-      - name: Download game DLLs
-        run: |
-          curl -fL -u "$DL_USER:$DL_PASS" -o "derailvalley.zip" "https://tostiman.com/steam/derailvalley.zip"
-          unzip "derailvalley.zip" -d dlls
-
-      - name: Download UnityEditor.dll
-        run: |
-          curl -fL -u "$DL_USER:$DL_PASS" -O "https://tostiman.com/steam/unity/2019.4.40f1/UnityEditor.dll"
-          mv UnityEditor.dll dlls
+      - name: Get game DLLs
+        uses: actions/cache/restore@v5
+        with:
+          path: dlls
+          key: ${{ needs.setup.outputs.cache-key }}
+          fail-on-cache-miss: true
 
       - name: Setup Directory.Build.targets
         run: cp .github/Directory.Build.targets .
@@ -67,32 +96,39 @@ jobs:
           if-no-files-found: error
           path: artifact
 
-      - name: game-ci/unity-builder gets mad if we don't clean up
+      # build the unity editor package
+
+      - name: List editor package assets
+        working-directory: PackageBuilder
         run: |
-          rm -rf artifact dlls derailvalley.zip
-
-      # export the unity editor package
-
-      - name: Cache PackageBuilder/Library
-        uses: actions/cache@v6
-        with:
-          path: PackageBuilder/Library
-          key: Library
+          echo "Assets/Mapify.meta" > meta_list
+          find Assets/Mapify -name '*.meta' >> meta_list
 
       - name: Build editor package
-        uses: game-ci/unity-builder@v4
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
-          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        uses: t0stiman/create-unitypackage@99064653663fc5922bfdee46e6e8d1d6de1cbbf9
         with:
-          targetPlatform: StandaloneWindows64
-          projectPath: PackageBuilder
-          unityVersion: 2019.4.40f1
-          buildMethod: Mapify.Editor.PackageCreator.ExportCI
+          working-folder: PackageBuilder
+          package-path: mapify.unitypackage
+          include-files: meta_list
 
       - name: Upload editor package
         uses: actions/upload-artifact@v7
         with:
+          archive: false
           if-no-files-found: error
-          path: "PackageBuilder/mapify.unitypackage"
+          path: PackageBuilder/mapify.unitypackage
+
+  cleanup:
+    # only run on the main repo, not forks
+    if: always() && github.repository == 't0stiman/dv-mapify' && needs.setup.result == 'success'
+    needs: [ setup, build ]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+
+    steps:
+      - name: Delete game DLLs cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CACHE_KEY: ${{ needs.setup.outputs.cache-key }}
+        run: gh cache delete "$CACHE_KEY" --repo "$GITHUB_REPOSITORY"
