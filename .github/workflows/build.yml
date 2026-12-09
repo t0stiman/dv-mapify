@@ -114,6 +114,7 @@ jobs:
       - name: Upload editor package
         uses: actions/upload-artifact@v7
         with:
+          archive: false
           if-no-files-found: error
           path: PackageBuilder/mapify.unitypackage
 
