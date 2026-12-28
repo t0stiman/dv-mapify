@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System;
+using System.Linq;
 using DV;
 using DV.Teleporters;
 using DV.ThingTypes;
@@ -7,6 +8,7 @@ using Mapify.Editor;
 using Mapify.SceneInitializers.Railway;
 using Mapify.Utils;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Mapify.SceneInitializers.GameContent
 {
@@ -122,6 +124,12 @@ namespace Mapify.SceneInitializers.GameContent
             StationFastTravelDestination teleporter = teleportAnchor.gameObject.AddComponent<StationFastTravelDestination>();
             teleporter.playerTeleportAnchor = teleportAnchor;
             teleporter.mapMarkerAnchor = teleportAnchor;
+
+            // setup station feature markers
+            teleporter.sideMarkers = Enum.GetValues(typeof(FastTravelDestination.SideMarkers))
+                .Cast<FastTravelDestination.SideMarkers>()
+                .Where(fastTravelMarker => ((int)station.featureMarkers & (1 << (int)fastTravelMarker)) != 0)
+                .ToArray();
         }
 
         private static void SetupLocomotiveSpawners(Station station)

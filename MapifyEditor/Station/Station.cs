@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+
 #if UNITY_EDITOR
 using UnityEditor;
 #endif
@@ -8,7 +10,18 @@ namespace Mapify.Editor
 {
     public class Station : MonoBehaviour
     {
-        [Header("Station Info")]
+        // must match FastTravelDestination.SideMarkers
+        [Flags]
+        public enum SideMarkers
+        {
+            DieselService   = 1 << 0,
+            CoalService     = 1 << 1,
+            Shop            = 1 << 2,
+            RepairService   = 1 << 3,
+            ElectricCharger = 1 << 4
+        }
+
+        [Header("Station info")]
         [Tooltip("The display name of the station")]
         public string stationName;
         [Tooltip("The 2-3 character ID of the station (e.g. HB for Harbor, SM for Steel Mill, etc)")]
@@ -17,8 +30,10 @@ namespace Mapify.Editor
         public Color color;
         [Tooltip("The location where the player will be teleported to when fast travelling")]
         public Transform teleportLocation;
+        [Tooltip("Services this station offers. These will be shown on the handheld map in-game")]
+        public SideMarkers featureMarkers;
 
-        [Header("Job Generation")]
+        [Header("Job generation")]
         [Tooltip("All warehouse machines associated with this station")]
         public WarehouseMachine[] warehouseMachines;
         [Tooltip("The area where job booklets should spawn. Not required when using a vanilla station")]
