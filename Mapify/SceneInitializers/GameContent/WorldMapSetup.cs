@@ -19,6 +19,16 @@ namespace Mapify.SceneInitializers.GameContent
         public static bool ShowStationNamesOnMap;
         private static Material mapMaterial;
 
+        private const float MapHalfSize = 0.175f;
+        // A bit larger than the visible marker because the game positions markers on a slightly smaller area than the names
+        private const float MarkerRadius = 0.004f;
+        private const float NameOffset = 0.006f;
+        private static readonly Vector2[] nameSides =
+        {
+            Vector2.right, Vector2.left, Vector2.up, Vector2.down,
+            new Vector2(1, 1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(-1, -1)
+        };
+
         public override void Run()
         {
             Transform originShiftParent = WorldMover.OriginShiftParent;
@@ -123,16 +133,97 @@ namespace Mapify.SceneInitializers.GameContent
                 }
             }
 
-            foreach (Station station in Object.FindObjectsOfType<Station>())
-            {
-                GameObject name = Object.Instantiate(namePrefab, namesTransform);
-                TMP_Text tmp = name.GetComponent<TMP_Text>();
-                tmp.rectTransform.localPosition = station.YardCenter.position.ToXZ().Scale(0, Maps.LoadedMap.worldSize, -0.175f, 0.175f);
+            // Sorted so that names are placed the same way every time
+            Station[] stations = Object.FindObjectsOfType<Station>().OrderBy(station => station.stationID).ToArray();
+            TMP_Text[] names = new TMP_Text[stations.Length];
+            Vector2[] markers = new Vector2[stations.Length];
 
-                tmp.text = ShowStationNamesOnMap ? station.GetLocalizedStationName() : station.stationID;
+            for (int i = 0; i < stations.Length; i++)
+            {
+                names[i] = Object.Instantiate(namePrefab, namesTransform).GetComponent<TMP_Text>();
+                names[i].text = ShowStationNamesOnMap ? stations[i].GetLocalizedStationName() : stations[i].stationID;
+                markers[i] = (stations[i].teleportLocation.position - WorldMover.currentMove).ToXZ().Scale(0, Maps.LoadedMap.worldSize, -MapHalfSize, MapHalfSize);
             }
 
+            PlaceNames(names, markers);
+
             Object.Destroy(namePrefab);
+        }
+
+        /// <summary>
+        /// Puts each name on the side of its marker where it covers the least of the other names and markers.
+        /// </summary>
+        private static void PlaceNames(TMP_Text[] names, Vector2[] markers)
+        {
+            const int maxPasses = 5;
+            Vector2[] sizes = names.Select(GetTextSize).ToArray();
+            Vector2[] sides = new Vector2[names.Length];
+            Rect[] nameRects = new Rect[names.Length];
+            Rect[] markerRects = markers.Select(marker => CenteredRect(marker, Vector2.one * (2 * MarkerRadius))).ToArray();
+
+            // Names placed later can make a different side better for earlier ones
+            bool changed = true;
+            for (int pass = 0; pass < maxPasses && changed; pass++)
+            {
+                changed = false;
+                for (int i = 0; i < names.Length; i++)
+                {
+                    // Ignore the old position of the name that is being placed
+                    nameRects[i] = Rect.zero;
+                    Vector2 bestSide = nameSides
+                        .OrderBy(side => GetPlacementCost(GetNameRect(markers[i], sizes[i], side), nameRects, markerRects))
+                        .First();
+                    nameRects[i] = GetNameRect(markers[i], sizes[i], bestSide);
+                    changed |= sides[i] != bestSide;
+                    sides[i] = bestSide;
+                }
+            }
+
+            for (int i = 0; i < names.Length; i++)
+            {
+                float side = sides[i].x;
+                names[i].horizontalAlignment = side > 0 ? HorizontalAlignmentOptions.Left : side < 0 ? HorizontalAlignmentOptions.Right : HorizontalAlignmentOptions.Center;
+                names[i].rectTransform.pivot = new Vector2(0.5f - side / 2, 0.5f);
+                names[i].rectTransform.localPosition = nameRects[i].center - new Vector2(side * sizes[i].x / 2, 0);
+            }
+        }
+
+        private static Vector2 GetTextSize(TMP_Text name)
+        {
+            name.ForceMeshUpdate();
+            TMP_CharacterInfo[] characters = name.textInfo.characterInfo.Take(name.textInfo.characterCount).Where(character => character.isVisible).ToArray();
+            if (characters.Length == 0)
+                return new Vector2(name.rectTransform.rect.width, 0);
+
+            return new Vector2(
+                characters.Max(character => character.topRight.x) - characters.Min(character => character.bottomLeft.x),
+                characters.Max(character => character.topRight.y) - characters.Min(character => character.bottomLeft.y)
+            );
+        }
+
+        private static Rect GetNameRect(Vector2 marker, Vector2 size, Vector2 side)
+        {
+            return CenteredRect(marker + side * NameOffset + Vector2.Scale(side, size / 2), size);
+        }
+
+        private static Rect CenteredRect(Vector2 center, Vector2 size)
+        {
+            return new Rect(center - size / 2, size);
+        }
+
+        private static float GetPlacementCost(Rect name, Rect[] nameRects, Rect[] markerRects)
+        {
+            bool onMap = name.xMin >= -MapHalfSize && name.xMax <= MapHalfSize && name.yMin >= -MapHalfSize && name.yMax <= MapHalfSize;
+            // Larger than any possible overlap on the map
+            float offMapCost = onMap ? 0 : 1;
+            return offMapCost + nameRects.Concat(markerRects).Sum(other => GetOverlapArea(name, other));
+        }
+
+        private static float GetOverlapArea(Rect a, Rect b)
+        {
+            float width = Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin);
+            float height = Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin);
+            return Mathf.Max(0, width) * Mathf.Max(0, height);
         }
 
         private static Texture2D DrawTracksOnMap()
