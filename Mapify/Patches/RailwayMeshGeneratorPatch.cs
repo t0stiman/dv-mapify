@@ -40,8 +40,10 @@ namespace Mapify.Patches
             chunk.AssignPoolObjects(ballastPoolObject, leftRailPoolObject, rightRailPoolObject);
             leftRailPoolObject.SetMaterial(__instance.railMat);
             rightRailPoolObject.SetMaterial(__instance.railMat);
-            MeshSweeperJob leftRailMeshSweeper = new MeshSweeperJob(chunk.pointSet, chunk.minIndex, chunk.maxIndex, globalOffset, ___leftRailShapePoints);
-            MeshSweeperJob rightRailMeshSweeper = new MeshSweeperJob(chunk.pointSet, chunk.minIndex, chunk.maxIndex, globalOffset, ___rightRailShapePoints);
+
+            // capEnd: true adds a mesh the to end of rails, makes dead end tracks look better
+            MeshSweeperJob leftRailMeshSweeper = new MeshSweeperJob(chunk.pointSet, chunk.minIndex, chunk.maxIndex, globalOffset, ___leftRailShapePoints, capEnd: true);
+            MeshSweeperJob rightRailMeshSweeper = new MeshSweeperJob(chunk.pointSet, chunk.minIndex, chunk.maxIndex, globalOffset, ___rightRailShapePoints, capEnd: true);
             ___activeJobs.Add((leftRailMeshSweeper, leftRailMeshSweeper.ScheduleSelf(), leftRailPoolObject.mesh));
             ___activeJobs.Add((rightRailMeshSweeper, rightRailMeshSweeper.ScheduleSelf(), rightRailPoolObject.mesh));
             return false;
