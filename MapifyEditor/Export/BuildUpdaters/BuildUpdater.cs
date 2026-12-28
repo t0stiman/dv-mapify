@@ -95,8 +95,8 @@ namespace Mapify.Editor.StateUpdaters
             BuildUpdater[] arr = Assembly.GetAssembly(typeof(BuildUpdater))
                 .GetTypes()
                 .Where(t => t.IsSubclassOf(typeof(BuildUpdater)) && t != typeof(BuildUpdater))
-                // TerrainSceneUpdater needs to be run before StreamingUpdater because it needs mapInfo.worldSize
-                .OrderBy(t => t != typeof(TerrainSceneUpdater))
+                // TerrainMapInfoUpdater needs to be run before StreamingUpdater because it needs mapInfo.worldSize
+                .OrderBy(t => t != typeof(TerrainMapInfoUpdater))
                 .Select(t =>
                 {
                     ConstructorInfo constructor = t.GetConstructor(Type.EmptyTypes);
