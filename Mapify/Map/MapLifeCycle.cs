@@ -140,6 +140,7 @@ namespace Mapify.Map
             loadedAssetBundles.Add(scenesReq.assetBundle);
 
             Maps.RegisterLoadedMap(mapInfo);
+            StandInAssets.Setup(mapInfo);
 
             // Load scenes for us to steal assets from
             MonoBehaviourDisablerPatch.DisableAll();
@@ -177,6 +178,7 @@ namespace Mapify.Map
 
             Mapify.LogInfo("Vanilla scenes unloaded");
             MonoBehaviourDisablerPatch.EnableAll();
+            StandInAssets.LogMissing();
 
             SetLevelInfo(mapInfo);
             SetupStreamer(wsi.gameObject, mapInfo);
@@ -305,16 +307,19 @@ namespace Mapify.Map
             if (scene.path == wsi.terrainsScenePath)
             {
                 Mapify.LogInfo($"Loaded terrain scene at {wsi.terrainsScenePath}");
+                StandInAssets.ReplaceMaterials(scene);
                 new TerrainSceneInitializer(scene).Run();
             }
             else if (scene.path == wsi.railwayScenePath)
             {
                 Mapify.LogInfo($"Loaded railway scene at {wsi.railwayScenePath}");
+                StandInAssets.ReplaceMaterials(scene);
                 new RailwaySceneInitializer(scene).Run();
             }
             else if (scene.path == wsi.gameContentScenePath)
             {
                 Mapify.LogInfo($"Loaded game content scene at {wsi.gameContentScenePath}");
+                StandInAssets.ReplaceMaterials(scene);
                 new GameContentSceneInitializer(scene).Run();
             }
             else if (scene.path == originalRailwayScenePath)
@@ -331,8 +336,14 @@ namespace Mapify.Map
             }
             else if (VANILLA_STREAMER_SCENE_PATTERN.IsMatch(scene.name))
             {
+                StandInAssets.Capture(scene);
                 new StreamerCopier().CopyAssets(scene);
                 scenesToLoad--;
+            }
+            else
+            {
+                // The streaming scenes of the map
+                StandInAssets.ReplaceMaterials(scene);
             }
         }
 
@@ -349,6 +360,7 @@ namespace Mapify.Map
             SceneManager.sceneLoaded -= OnSceneLoad;
             WorldStreamingInit_Awake_Patch.CanInitialize = false;
             AssetCopier.Cleanup();
+            StandInAssets.Cleanup();
             originalRailwayScenePath = null;
             originalGameContentScenePath = null;
             scenesToLoad = 0;

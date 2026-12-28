@@ -115,6 +115,11 @@ namespace Mapify.Editor
         public float terrainBasemapDistance;
         [HideInNormalInspector]
         public string sceneSplitData;
+        // The base game objects and materials this map borrows, by VanillaStandIn.AssetId and by material name.
+        [HideInNormalInspector]
+        public string[] borrowedObjects;
+        [HideInNormalInspector]
+        public string[] borrowedMaterials;
         [HideInInspector]
         [SerializeField]
         public byte[] mapTextureSerialized;

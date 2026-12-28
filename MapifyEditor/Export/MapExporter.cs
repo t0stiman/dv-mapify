@@ -25,9 +25,9 @@ namespace Mapify.Editor
             set => EditorPrefs.SetString("Mapify.Export.Release.LastExportPath", value);
         }
 
-        private static string LastDebugExportPath {
+        internal static string LastDebugExportPath {
             get => EditorPrefs.GetString("Mapify.Export.Debug.LastExportPath");
-            set => EditorPrefs.SetString("Mapify.Export.Debug.LastExportPath", value);
+            private set => EditorPrefs.SetString("Mapify.Export.Debug.LastExportPath", value);
         }
 
         public static void OpenExportPrompt(bool releaseMode)

@@ -1,4 +1,5 @@
 ﻿using System.Linq;
+using Mapify.Components;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -33,6 +34,8 @@ public class StreamerInit: MonoBehaviour
             streamer.AddSceneGO(scene.name, chunkRoot);
             return;
         }
-        streamer.AddSceneGO(scene.name, scene.GetRootGameObjects().First());
+        GameObject root = scene.GetRootGameObjects().First();
+        StandInPlacer.Create(root, streamer.sceneCollection.xSize);
+        streamer.AddSceneGO(scene.name, root);
     }
 }
