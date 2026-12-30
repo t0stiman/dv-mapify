@@ -44,7 +44,7 @@ namespace Mapify.SceneInitializers.Railway
                 if (!railTrack.dontChange)
                     railTrack.TryAlignHandles();
             }
-            Debug.Log("Aligned all track ends");
+            Mapify.LogInfo("Aligned all track ends");
         }
 
         // copied from B99.3 RailManager class
@@ -55,12 +55,12 @@ namespace Mapify.SceneInitializers.Railway
             {
                 if (track1.inJunction && !track1.inJunction.HasBranch(new Junction.Branch(track1, true)))
                 {
-                    Debug.LogError($"Junction '{track1.inJunction.name}' doesn't have track '{track1.name}' assigned", track1.inJunction);
+                    Mapify.LogError($"Junction '{track1.inJunction.name}' doesn't have track '{track1.name}' assigned");
                     flag = true;
                 }
                 if (track1.outJunction && !track1.outJunction.HasBranch(new Junction.Branch(track1, false)))
                 {
-                    Debug.LogError($"Junction '{track1.outJunction.name}' doesn't have track '{track1.name}' assigned", track1.outJunction);
+                    Mapify.LogError($"Junction '{track1.outJunction.name}' doesn't have track '{track1.name}' assigned");
                     flag = true;
                 }
                 if (track1.inIsConnected && !track1.inJunction)
@@ -69,7 +69,7 @@ namespace Mapify.SceneInitializers.Railway
                     var branch = track1.inBranch.first ? track2.inBranch : track2.outBranch;
                     if (!(branch.track == track1) || !branch.first)
                     {
-                        Debug.LogError($"Track '{track2.name}'s IN is not connected to track {track1.name}. Manually set or reconnect branches", track2);
+                        Mapify.LogError($"Track '{track2.name}'s IN is not connected to track {track1.name}. Manually set or reconnect branches");
                         flag = true;
                     }
                 }
@@ -79,15 +79,15 @@ namespace Mapify.SceneInitializers.Railway
                     var branch = track1.outBranch.first ? track3.inBranch : track3.outBranch;
                     if (!(branch.track == track1) || branch.first)
                     {
-                        Debug.LogError($"Track '{track3.name}'s OUT is not connected to track {track1.name}. Manually set or reconnect branches", track3);
+                        Mapify.LogError($"Track '{track3.name}'s OUT is not connected to track {track1.name}. Manually set or reconnect branches");
                         flag = true;
                     }
                 }
             }
             if (!flag)
-                Debug.Log("Checked all connections, no errors were found");
+                Mapify.LogInfo("Checked all connections, no errors were found");
             else
-                Debug.LogError("Problems found when checking connections, see errors above");
+                Mapify.LogError("Problems found when checking connections, see errors above");
         }
 
         private static RailTrack[] CreateRailTracks(IEnumerable<Track> tracks, bool setActive)
@@ -106,9 +106,8 @@ namespace Mapify.SceneInitializers.Railway
             var railTrack = track.gameObject.AddComponent<RailTrack>();
             railTrack.generateColliders = !track.IsTurntable;
             railTrack.dontChange = false;
-            railTrack.age = (int)track.age;
             railTrack.curve.resolution = RailTrack.DEFAULT_BEZIER_RESOLUTION;
-            railTrack.ApplyRailType();
+            railTrack.ApplyRailType((int)track.age);
 
             return railTrack;
         }

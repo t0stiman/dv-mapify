@@ -224,14 +224,10 @@ namespace Mapify.Utils
             track.AlignOutHandle();
         }
 
-        // copied from B99.3 RailTrack class
-        public static void ApplyRailType(this RailTrack track)
+        // based on ApplyRailType from B99.3 RailTrack class
+        public static void ApplyRailType(this RailTrack track, int age)
         {
-            if (!(bool) (Object) Globals.G.GameParams)
-            {
-                Debug.LogError("GameParams not found", track);
-                return;
-            }
+            track.age = age;
 
             var railType = Globals.G.GetRailType(track.age);
             if (railType == null)
