@@ -25,7 +25,7 @@ namespace Mapify.Map
 {
     public static class MapLifeCycle
     {
-        private static readonly Regex VANILLA_STREAMER_SCENE_PATTERN = new Regex("Far__x[0-9]+_z[0-9]+");
+        private static readonly Regex VANILLA_STREAMER_SCENE_PATTERN = new("Far__x[0-9]+_z[0-9]+");
 
         private static bool isMapLoaded;
         private static List<AssetBundle> loadedAssetBundles;
@@ -69,7 +69,7 @@ namespace Mapify.Map
             if (mapInfoRequest.assetBundle is null)
             {
                 // Warning and not Error because this occurs if the map is built with an older version of Mapify, and then it's not a problem
-                Debug.LogWarning("Failed to load the mapinfo bundle");
+                Mapify.LogWarning("Failed to load the mapinfo bundle");
             }
             else
             {

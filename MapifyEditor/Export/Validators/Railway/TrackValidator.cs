@@ -39,12 +39,12 @@ namespace MapifyEditor.Export.Validators
                 else if (track.trackType == TrackType.MiscYard)
                 {
                     if (string.IsNullOrWhiteSpace(track.stationId))
-                        yield return Result.Error("Station ID not specified", track);
+                        yield return Result.Error($"Station ID not specified. Assign a station ID or make the track type '{nameof(TrackType.Road)}'", track);
                 }
                 else
                 {
                     if (string.IsNullOrWhiteSpace(track.stationId))
-                        yield return Result.Error("Station ID not specified", track);
+                        yield return Result.Error($"Station ID not specified. Assign a station ID or make the track type '{nameof(TrackType.Road)}'", track);
                     else if (stations.All(station => station.stationID != track.stationId))
                         yield return Result.Error($"Failed to find station with ID {track.stationId}", track);
                     if (track.trackId < 1 || track.trackId > 99)
