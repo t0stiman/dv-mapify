@@ -223,7 +223,16 @@ namespace Mapify.Editor
 
         private void OnDestroy()
         {
-            snappedTrackBefore?.UnSnapped();
+            var parentCustomSwitch = GetComponentInParent<CustomSwitch>();
+            if (parentCustomSwitch != null)
+            {
+                parentCustomSwitch.RemoveTrack(this);
+            }
+
+            if (!IsSwitch)
+            {
+                snappedTrackBefore?.UnSnapped();
+            }
             snappedTrackAfter?.UnSnapped();
         }
 

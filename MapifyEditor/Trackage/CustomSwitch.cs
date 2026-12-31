@@ -57,5 +57,10 @@ namespace Mapify.Editor
         {
             Tracks = newTracks;
         }
+
+        public void RemoveTrack(Track track)
+        {
+            Tracks = Tracks.Where(t => t != track).ToArray();
+        }
     }
 }
