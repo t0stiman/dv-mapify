@@ -69,13 +69,13 @@ namespace MapifyEditor.Export.Validators
                 }
             }
 
-            List<Track> duplicateTracks = tracks.Where(x => x.trackType != TrackType.Road)
+            List<Track> duplicateTracks = tracks.Where(x => x.trackType != TrackType.Road && x.trackType != TrackType.MiscYard)
                 .GroupBy(x => $"{x.stationId}-{x.yardId}-{x.trackId}-{x.trackType}")
                 .Where(g => g.Count() > 1)
                 .SelectMany(g => g)
                 .ToList();
             foreach (Track duplicate in duplicateTracks)
-                yield return Result.Error($"Duplicate track {duplicate.name}", duplicate);
+                yield return Result.Error($"Duplicate track '{duplicate.name}' The combination of station ID + yard ID + track ID + track type must be unique", duplicate);
         }
     }
 }
