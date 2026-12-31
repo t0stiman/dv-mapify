@@ -74,7 +74,6 @@ namespace Mapify.Editor
                 {
                     var chunkOneDimensionalIndex = chunkX * numChunksZ + chunkZ;
 
-                    Debug.Log($"Splitting scene ({chunkX}, {chunkZ})");
                     EditorUtility.DisplayProgressBar("Mapify", $"Splitting streaming scene ({chunkX}, {chunkZ})", chunkOneDimensionalIndex / (float)chunkCount);
 
                     // https://www.jetbrains.com/help/rider/AccessToModifiedClosure.html
