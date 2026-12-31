@@ -1,4 +1,6 @@
+using DV.Mods;
 using HarmonyLib;
+using Mapify.Map;
 
 namespace Mapify.Patches
 {
@@ -37,6 +39,8 @@ namespace Mapify.Patches
 
         private static bool Prefix(DisplayLoadingInfo __instance, string message, bool isError, ref float percentageLoaded)
         {
+            __instance.modsNoticeTMP.gameObject.SetActive(ModManagerInfo.CurrentSavegameHasMods);
+
             if (lastMessage != message)
             {
                 __instance.loadProgressTMP.text += $"\n{(isError ? "[error]" : "")}{message}";

@@ -13,7 +13,7 @@ namespace Mapify.Map
     public static class Maps
     {
         // the base DV map
-        public static readonly BasicMapInfo DEFAULT_MAP_INFO = new BasicMapInfo(Names.DEFAULT_MAP_NAME, $"{BuildInfo.BUILD_VERSION_MAJOR}", null);
+        public static readonly BasicMapInfo DEFAULT_MAP_INFO = new(Names.DEFAULT_MAP_NAME, $"{BuildInfo.BUILD_VERSION_MAJOR}", null);
 
         public static Action OnMapsUpdated;
         public static bool IsDefaultMap { get; private set; } = true;
@@ -32,7 +32,8 @@ namespace Mapify.Map
         /// <summary>
         ///     name -> (info, mod, directory)
         /// </summary>
-        private static readonly Dictionary<string, (BasicMapInfo, UnityModManager.ModEntry, string)> availableMaps = new Dictionary<string, (BasicMapInfo, UnityModManager.ModEntry, string)> {
+        private static readonly Dictionary<string, (BasicMapInfo, UnityModManager.ModEntry, string)> availableMaps = new()
+        {
             { DEFAULT_MAP_INFO.name, (DEFAULT_MAP_INFO, null, null) }
         };
 
