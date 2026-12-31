@@ -491,7 +491,17 @@ namespace Mapify.Editor.Tools
                 "If true, the switches at either end will turn to different sides of the yard, if false they will " +
                 "instead face the same side"),
                 _yardOptions.AlternateSides);
+            GUI.enabled = _yardOptions.Half;
+            _yardOptions.AddBuffers = EditorGUILayout.Toggle(new GUIContent("Add buffers",
+                "If true, a buffer stop will be placed at the end of each track of a half yard"),
+                _yardOptions.AddBuffers);
             GUI.enabled = true;
+
+            if (_yardOptions.Half && _yardOptions.AddBuffers)
+            {
+                Require(BufferPrefab, "Buffer prefab");
+            }
+
             _yardOptions.MinimumLength = EditorGUILayout.FloatField(new GUIContent("Minimum siding length",
                 "The minimum length of the straigth part of a siding of this yard"),
                 _yardOptions.MinimumLength);

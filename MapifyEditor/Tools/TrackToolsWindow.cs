@@ -256,7 +256,7 @@ namespace Mapify.Editor.Tools
                     break;
                 case TrackPiece.Yard:
                     go = TrackToolsCreator.CreateYard(LeftSwitch, RightSwitch, _currentParent, position, handle,
-                        _orientation, _trackDistance, _yardOptions, out _)[0].gameObject;
+                        _orientation, _trackDistance, _yardOptions, out _, BufferPrefab)[0].gameObject;
                     SelectGameObject(go);
                     Undo.RegisterCreatedObjectUndo(go.transform.parent.gameObject, "Created Yard");
                     break;

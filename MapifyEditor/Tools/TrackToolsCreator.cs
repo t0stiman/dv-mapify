@@ -697,6 +697,7 @@ namespace Mapify.Editor.Tools
         /// <param name="startingTrackId">The starting number of the sidings.</param>
         /// <param name="reverseNumbers">Whether the track numbers should increase FROM the starting ID or decrease TO the starting ID.</param>
         /// <param name="sidings">An array with all sidings.</param>
+        /// <param name="bufferPrefab">Buffer to place at the end of each siding of a half yard, or <c>null</c> for no buffers. Ignored for full yards.</param>
         /// <returns>An array with the <see cref="Switch"/>es at each end of the yard.</returns>
         /// <remarks>
         /// For yards with the same number of tracks on both sides, it is recommended to set <paramref name="alternateSides"/> to <c>true</c>.
@@ -722,13 +723,13 @@ namespace Mapify.Editor.Tools
         /// <seealso cref="CreateVanillaSwitch"/>
         public static Switch[] CreateYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
             TrackOrientation orientation, float trackDistance, int mainSideTracks, int otherSideTracks, bool half, bool alternateSides, float minimumLength,
-            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, out Track[] sidings)
+            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, out Track[] sidings, BufferStop bufferPrefab = null)
         {
             if (half)
             {
                 return CreateHalfYard(leftPrefab, rightPrefab, parent, attachPoint, handlePosition, orientation, trackDistance,
                     mainSideTracks, otherSideTracks, minimumLength, stationId, yardId, startingTrackId, reverseNumbers,
-                    out sidings);
+                    bufferPrefab, out sidings);
             }
             else
             {
@@ -751,14 +752,16 @@ namespace Mapify.Editor.Tools
         /// <param name="trackDistance">The distance between the sidings.</param>
         /// <param name="yardOptions">Settings for the creation of the yard.</param>
         /// <param name="sidings">An array with all sidings.</param>
+        /// <param name="bufferPrefab">Buffer to place at the end of each siding, if <see cref="YardOptions.AddBuffers"/> is set on a half yard.</param>
         /// <returns>An array with the <see cref="Switch"/>es at each end of the yard.</returns>
         /// <seealso cref="CreateYard(Switch, Switch, Track, Transform, Vector3, Vector3, TrackOrientation, float, int, int, bool, float, string, char, byte, bool)"/>
         public static Switch[] CreateYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
-            TrackOrientation orientation, float trackDistance, YardOptions yardOptions, out Track[] sidings)
+            TrackOrientation orientation, float trackDistance, YardOptions yardOptions, out Track[] sidings, BufferStop bufferPrefab = null)
         {
             return CreateYard(leftPrefab, rightPrefab, parent, attachPoint, handlePosition, orientation, trackDistance,
                 yardOptions.TracksMainSide, yardOptions.TracksOtherSide, yardOptions.Half, yardOptions.AlternateSides, yardOptions.MinimumLength,
-                yardOptions.StationId, yardOptions.YardId, yardOptions.StartTrackId, yardOptions.ReverseNumbers, out sidings);
+                yardOptions.StationId, yardOptions.YardId, yardOptions.StartTrackId, yardOptions.ReverseNumbers, out sidings,
+                yardOptions.AddBuffers ? bufferPrefab : null);
         }
 
         private static Switch[] CreateFullYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
@@ -990,7 +993,7 @@ namespace Mapify.Editor.Tools
 
         private static Switch[] CreateHalfYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
             TrackOrientation orientation, float trackDistance, int mainSideTracks, int otherSideTracks, float minimumLength,
-            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, out Track[] sidings)
+            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, BufferStop bufferPrefab, out Track[] sidings)
         {
             if (mainSideTracks < 1)
             {
@@ -1196,6 +1199,27 @@ namespace Mapify.Editor.Tools
 
             AssignStationIdToSwitches(yardObj, stationId);
             EnsureScale(yardObj);
+
+            // Place a buffer at the end of the tracks
+            if (bufferPrefab)
+            {
+                void AddBuffer(Vector3 trackEnd)
+                {
+                    CreateBuffer(bufferPrefab, yardObj.transform, trackEnd, trackEnd - dir);
+                }
+
+                foreach (Vector3 trackEnd in side3)
+                {
+                    AddBuffer(trackEnd);
+                }
+
+                AddBuffer(midEnd);
+
+                foreach (Vector3 trackEnd in side4)
+                {
+                    AddBuffer(trackEnd);
+                }
+            }
 
             sidings = storageTracks.ToArray();
             return new Switch[] { start };
