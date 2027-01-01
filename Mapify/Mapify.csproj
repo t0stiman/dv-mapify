@@ -2,7 +2,7 @@
     <Import Project="../UserProperties.props" Condition="Exists('../UserProperties.props')" />
     <PropertyGroup>
         <TargetFramework>net48</TargetFramework>
-        <LangVersion>7.3</LangVersion>
+        <LangVersion>11</LangVersion>
         <RootNamespace>Mapify</RootNamespace>
         <PublicizerClearCacheOnClean>true</PublicizerClearCacheOnClean>
     </PropertyGroup>
@@ -16,6 +16,9 @@
         <Publicize Include="DV.UI" IncludeCompilerGeneratedMembers="false" />
         <Publicize Include="DV.TerrainSystem" IncludeCompilerGeneratedMembers="false" />
         <Publicize Include="DV.RailTrack" IncludeCompilerGeneratedMembers="false" />
+        <Publicize Include="DV.SignPlacer" IncludeCompilerGeneratedMembers="false" />
+        <Publicize Include="DV.ThingTypes" IncludeCompilerGeneratedMembers="false" />
+        <Publicize Include="WorldStreamer" IncludeCompilerGeneratedMembers="false" />
     </ItemGroup>
 
     <!-- Derail Valley -->
@@ -33,6 +36,7 @@
         <Reference Include="DV.OriginShiftInfo" />
         <Reference Include="DV.PointSet" />
         <Reference Include="DV.SignPlacer" />
+        <Reference Include="DV.SignPlacer.Utils" />
         <Reference Include="DV.TerrainSystem" />
         <Reference Include="DV.TerrainTools" />
         <Reference Include="DV.ThingTypes" />
@@ -47,7 +51,7 @@
     <!-- Mod Loader -->
     <ItemGroup>
         <PackageReference Include="Krafs.Publicizer" Version="2.2.1" />
-        <PackageReference Include="UnityModManager" Version="0.27.2" />
+        <PackageReference Include="UnityModManager" Version="0.33.4"/>
     </ItemGroup>
 
     <!-- Third-party -->
@@ -68,7 +72,9 @@
         <Reference Include="Unity.Collections" />
         <Reference Include="Unity.Postprocessing.Runtime" />
         <Reference Include="Unity.TextMeshPro" />
+        <Reference Include="Unity.Mathematics" />
         <Reference Include="UnityEngine"/>
+        <Reference Include="UnityEngine.AnimationModule"/>
         <Reference Include="UnityEngine.AssetBundleModule"/>
         <Reference Include="UnityEngine.AudioModule"/>
         <Reference Include="UnityEngine.CoreModule"/>
@@ -86,6 +92,6 @@
         <Copy SourceFiles="$(TargetPath)" DestinationFolder="../build/runtime" />
 
         <!-- Copy to game install folder -->
-        <Exec Condition="Exists('$(DvInstallDir)')" Command="pwsh  -Command &quot;(../package.ps1 -NoArchive -OutputDirectory '$(DvInstallDir)/Mods')&quot;" />
+        <Copy Condition="Exists('$(DvInstallDir)')" SourceFiles="$(TargetPath)" DestinationFolder="$(DvInstallDir)/Mods/Mapify" />
     </Target>
 </Project>

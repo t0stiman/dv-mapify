@@ -1,17 +1,14 @@
-﻿using System.Collections.Generic;
+﻿using System;
 using System.Linq;
-using System.Reflection;
+using DV;
 using DV.Teleporters;
 using DV.ThingTypes;
 using DV.Utils;
-using HarmonyLib;
 using Mapify.Editor;
-using Mapify.Map;
 using Mapify.SceneInitializers.Railway;
 using Mapify.Utils;
 using UnityEngine;
-using Track = DV.Logic.Job.Track;
-using WarehouseMachine = DV.Logic.Job.WarehouseMachine;
+using Object = UnityEngine.Object;
 
 namespace Mapify.SceneInitializers.GameContent
 {
@@ -32,7 +29,7 @@ namespace Mapify.SceneInitializers.GameContent
                 StationController stationController = stationObject.GetComponent<StationController>();
 
                 // Station info
-                stationController.stationInfo = new StationInfo(station.stationName, " ", station.stationID, station.color, Locale.STATION_PREFIX+station.stationName);
+                stationController.stationInfo = new StationInfo(station.stationName, " ", station.stationID, station.color, Locale.STATION_PREFIX+station.stationID);
 
                 // Station tracks
                 stationController.storageRailtracksGONames = station.storageTrackNames;
@@ -100,6 +97,21 @@ namespace Mapify.SceneInitializers.GameContent
                 WarehouseMachineController machineController = machine.GetComponentInParent<WarehouseMachineController>();
                 machineController.warehouseTrackName = machine.LoadingTrack.name;
                 machineController.supportedCargoTypes = machine.supportedCargoTypes.ConvertByName<Cargo, CargoType>();
+
+                // custom cargo mod
+                var cargoTypesById = Globals.G.Types._cargoTypesById;
+                foreach (var cargoIdentifier in machine.supportedCustomCargoTypes)
+                {
+                    if(cargoTypesById.TryGetValue(cargoIdentifier, out var cargoTypeV2))
+                    {
+                        machineController.supportedCargoTypes.Add(cargoTypeV2.v1);
+                    }
+                    else
+                    {
+                        Mapify.LogError($"{nameof(SetupWarehouseMachines)}: could not find custom cargo type '{cargoIdentifier}' in Globals");
+                    }
+                }
+
                 return machineController;
             }).ToList();
         }
@@ -112,6 +124,12 @@ namespace Mapify.SceneInitializers.GameContent
             StationFastTravelDestination teleporter = teleportAnchor.gameObject.AddComponent<StationFastTravelDestination>();
             teleporter.playerTeleportAnchor = teleportAnchor;
             teleporter.mapMarkerAnchor = teleportAnchor;
+
+            // setup station feature markers
+            teleporter.sideMarkers = Enum.GetValues(typeof(FastTravelDestination.SideMarkers))
+                .Cast<FastTravelDestination.SideMarkers>()
+                .Where(fastTravelMarker => ((int)station.featureMarkers & (1 << (int)fastTravelMarker)) != 0)
+                .ToArray();
         }
 
         private static void SetupLocomotiveSpawners(Station station)

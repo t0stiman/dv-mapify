@@ -12,8 +12,8 @@ namespace Mapify.Map
 {
     public static class Maps
     {
-        //the base DV map
-        public static readonly BasicMapInfo DEFAULT_MAP_INFO = new BasicMapInfo(Names.DEFAULT_MAP_NAME, $"{BuildInfo.BUILD_VERSION_MAJOR}", null);
+        // the base DV map
+        public static readonly BasicMapInfo DEFAULT_MAP_INFO = new(Names.DEFAULT_MAP_NAME, $"{BuildInfo.BUILD_VERSION_MAJOR}", null);
 
         public static Action OnMapsUpdated;
         public static bool IsDefaultMap { get; private set; } = true;
@@ -32,7 +32,8 @@ namespace Mapify.Map
         /// <summary>
         ///     name -> (info, mod, directory)
         /// </summary>
-        private static readonly Dictionary<string, (BasicMapInfo, UnityModManager.ModEntry, string)> availableMaps = new Dictionary<string, (BasicMapInfo, UnityModManager.ModEntry, string)> {
+        private static readonly Dictionary<string, (BasicMapInfo, UnityModManager.ModEntry, string)> availableMaps = new()
+        {
             { DEFAULT_MAP_INFO.name, (DEFAULT_MAP_INFO, null, null) }
         };
 
@@ -47,7 +48,7 @@ namespace Mapify.Map
         {
             if (result)
             {
-                Mapify.LogDebug(() => $"New mod enabled ({modEntry.Info.DisplayName}), checking for maps...");
+                Mapify.LogDebug($"New mod enabled ({modEntry.Info.DisplayName}), checking for maps...");
                 FindMaps(modEntry);
                 return;
             }
@@ -73,6 +74,12 @@ namespace Mapify.Map
                 if (!File.Exists(mapInfoPath))
                     continue;
 
+                if (!modEntry.Enabled)
+                {
+                    Mapify.LogInfo($"Skipping map from '{modEntry.Info.DisplayName}' in '{dir}' because it is disabled.");
+                    continue;
+                }
+
                 BasicMapInfo mapInfo = JsonUtility.FromJson<BasicMapInfo>(File.ReadAllText(mapInfoPath));
                 if (mapInfo.name == Names.DEFAULT_MAP_NAME)
                 {
@@ -87,7 +94,7 @@ namespace Mapify.Map
                     continue;
                 }
 
-                Mapify.LogDebug(() => $"Found map '{mapInfo.name}' from '{modEntry.Info.DisplayName}' in '{dir}'");
+                Mapify.LogDebug($"Found map '{mapInfo.name}' from '{modEntry.Info.DisplayName}' in '{dir}'");
                 availableMaps.Add(mapInfo.name, (mapInfo, modEntry, dir));
                 foundMap = true;
             }

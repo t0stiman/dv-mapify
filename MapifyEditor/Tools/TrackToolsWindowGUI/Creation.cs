@@ -1,3 +1,4 @@
+using System;
 using Mapify.Editor.Tools.OptionData;
 using Mapify.Editor.Utils;
 using UnityEditor;
@@ -19,6 +20,12 @@ namespace Mapify.Editor.Tools
         private bool _generateSigns = true;
         private bool _generateBallast = true;
         private bool _generateSleepers = true;
+
+        // Multi-track options.
+        private bool _multiTrackMode = false;
+        private int _parallelTracksLeft = 0;
+        private int _parallelTracksRight = 1;
+        private float _parallelTrackSpacing = 4.5f;
 
         // Options used in multiple pieces.
         private TrackOrientation _orientation;
@@ -43,6 +50,8 @@ namespace Mapify.Editor.Tools
         private bool _changeArc = false;
 
         // Switches.
+        private SwitchType _switchType = SwitchType.Vanilla;
+        private int _switchBranchesCount = 2;
         private SwitchPoint _connectingPoint = SwitchPoint.Joint;
 
         // Yards.
@@ -153,6 +162,47 @@ namespace Mapify.Editor.Tools
                 _generateSleepers);
 
             EditorGUILayout.Space();
+            EditorHelper.Separator();
+
+            // Multi-track mode options
+            _multiTrackMode = EditorGUILayout.Toggle(
+                new GUIContent("Multi-track mode", "Create multiple parallel tracks at once"),
+                _multiTrackMode);
+
+            if (_multiTrackMode)
+            {
+                EditorGUI.indentLevel++;
+
+                _parallelTracksLeft = EditorGUILayout.IntSlider(
+                    new GUIContent("Tracks left", "Number of parallel tracks on the left side, in the direction of travel"),
+                    _parallelTracksLeft, 0, 19);
+
+                _parallelTracksRight = EditorGUILayout.IntSlider(
+                    new GUIContent("Tracks right", "Number of parallel tracks on the right side, in the direction of travel"),
+                    _parallelTracksRight, 0, 19);
+
+                EditorGUILayout.BeginHorizontal();
+                GUILayout.FlexibleSpace();
+
+                if (GUILayout.Button(new GUIContent("Swap sides", "Swaps the track counts of the left and right side"),
+                    GUILayout.MaxWidth(140)))
+                {
+                    (_parallelTracksLeft, _parallelTracksRight) = (_parallelTracksRight, _parallelTracksLeft);
+                }
+
+                EditorGUILayout.EndHorizontal();
+
+                _parallelTrackSpacing = EditorGUILayout.FloatField(
+                    new GUIContent("Track spacing", "Distance between parallel tracks in meters"),
+                    _parallelTrackSpacing);
+
+                int totalTracks = _parallelTracksLeft + _parallelTracksRight + 1;
+                EditorGUILayout.LabelField("Total tracks", totalTracks.ToString());
+
+                EditorGUI.indentLevel--;
+            }
+
+            EditorGUILayout.Space();
         }
 
         private void DrawCreationFreeformOptions()
@@ -220,9 +270,14 @@ namespace Mapify.Editor.Tools
                 Undo.CollapseUndoOperations(_freeformTrackHelper.UndoIndex.Value);
             }
 
-            if (_freeformTrackHelper != null && _freeformTrackHelper.WorkingTrack)
+            if (_freeformTrackHelper != null && _freeformTrackHelper.HasTracks)
             {
-                Selection.activeGameObject = _freeformTrackHelper.WorkingTrack.gameObject;
+                Track mainTrack = _freeformTrackHelper.WorkingTracks[0];
+
+                // Select the parent container for multi-track
+                Selection.activeGameObject = _multiTrackMode && mainTrack.transform.parent
+                    ? mainTrack.transform.parent.gameObject
+                    : mainTrack.gameObject;
             }
 
             _freeformTrackHelper = null;
@@ -236,6 +291,13 @@ namespace Mapify.Editor.Tools
             _currentPiece = (TrackPiece)GUILayout.SelectionGrid((int)_currentPiece, _pieceContents, 6, EditorStyles.miniButtonMid);
             GUI.backgroundColor = Color.white;
             EditorGUILayout.Space();
+
+            // Show warning if multi-track mode is enabled but not supported for current piece
+            if (_multiTrackMode && _currentPiece != TrackPiece.Straight && _currentPiece != TrackPiece.Curve)
+            {
+                EditorGUILayout.HelpBox("Multi-track mode is currently only supported for Straight and Curve pieces. " +
+                    "Switches, Yards, Turntables, and Special pieces will be created as single tracks.", MessageType.Info);
+            }
 
             switch (_currentPiece)
             {
@@ -297,9 +359,12 @@ namespace Mapify.Editor.Tools
                 new GUIContent($"{TrackToolsHelper.CalculateHeightDifference(0, _endGrade, _length):F3}m"));
         }
 
-        private void DrawCurveOptions()
+        private void DrawCurveOptions(bool CustomSwitchBranch = false)
         {
-            DrawOrientationGUI("Which side the curve turns to");
+            if (!CustomSwitchBranch)
+            {
+                DrawOrientationGUI("Which side the curve turns to");
+            }
 
             EditorGUILayout.BeginHorizontal();
 
@@ -309,27 +374,38 @@ namespace Mapify.Editor.Tools
             if (GUILayout.Button(new GUIContent("Use switch radius", "Sets the radius to the one of switch curves"),
                 GUILayout.MaxWidth(140)))
             {
-                if (LeftSwitch)
+                if (CustomSwitchBranch)
                 {
-                    _radius = TrackToolsHelper.CalculateSwitchRadius(LeftSwitch);
-                }
-                else if (RightSwitch)
-                {
-                    _radius = TrackToolsHelper.CalculateSwitchRadius(RightSwitch);
+                    _radius = TrackToolsHelper.DefaultSwitchRadius;
                 }
                 else
                 {
-                    _radius = TrackToolsHelper.DefaultSwitchRadius;
+                    if (LeftSwitch)
+                    {
+                        _radius = TrackToolsHelper.CalculateSwitchRadius(LeftSwitch);
+                    }
+                    else if (RightSwitch)
+                    {
+                        _radius = TrackToolsHelper.CalculateSwitchRadius(RightSwitch);
+                    }
+                    else
+                    {
+                        _radius = TrackToolsHelper.DefaultSwitchRadius;
+                    }
                 }
             }
 
             EditorGUILayout.EndHorizontal();
 
             _arc = EditorGUILayout.Slider(new GUIContent("Arc", "Angle of the curve"),
-                _arc, 0.0f, 180.0f);
-            _maxArcPerPoint = EditorGUILayout.Slider(new GUIContent("Max arc per point",
-                "How big an arc can be before the curve is split."),
-                _maxArcPerPoint, 0.0f, 90.0f);
+                _arc, 0.1f, 180.0f);
+            if (!CustomSwitchBranch)
+            {
+                _maxArcPerPoint = EditorGUILayout.Slider(new GUIContent("Max arc per point",
+                        "How big an arc can be before the curve is split."),
+                    _maxArcPerPoint, 0.0f, 90.0f);
+            }
+
             _endGrade = EditorGUILayout.FloatField(
                 new GUIContent("End grade", "How steep should the track's other end be"),
                 _endGrade * 100.0f) / 100.0f;
@@ -343,17 +419,20 @@ namespace Mapify.Editor.Tools
             float length = EditorGUILayout.FloatField(new GUIContent("Approx. length",
                 "Approximated total length of the curve"),
                 _radius * _arc * Mathf.Deg2Rad);
+            // length of zero makes no sense and will cause exceptions
+            if(length < 0.1f) length = 0.1f;
+
             bool changed = EditorGUI.EndChangeCheck();
 
             _changeArc = EditorGUILayout.ToggleLeft(new GUIContent("Change arc",
                 "Change the arc of the curve instead of the radius to match the length"),
-                _changeArc, GUILayout.MaxWidth(100));
+                _changeArc, GUILayout.MaxWidth(140));
 
             if (changed)
             {
                 if (_changeArc)
                 {
-                    _arc = (length / _radius) * Mathf.Rad2Deg;
+                    _arc = length / _radius * Mathf.Rad2Deg;
                 }
                 else
                 {
@@ -369,14 +448,21 @@ namespace Mapify.Editor.Tools
 
         private void DrawSwitchOptions()
         {
-            if (!Require(LeftSwitch, "Left switch prefab") ||
-                !Require(RightSwitch, "Right switch prefab"))
-            {
-                return;
-            }
+            _switchType = (SwitchType)EditorGUILayout.EnumPopup(new GUIContent("Switch type",
+                    "Vanilla switch (like in the base game) or a custom switch (create your own shape)"),
+                _switchType);
 
-            DrawOrientationGUI("Which side the diverging track turns to");
-            DrawSwitchPointGUI();
+            switch (_switchType)
+            {
+                case SwitchType.Vanilla:
+                    DrawVanillaSwitchOptions();
+                    break;
+                case SwitchType.Custom:
+                    DrawCustomSwitchOptions();
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException();
+            }
         }
 
         private void DrawYardOptions()
@@ -405,7 +491,17 @@ namespace Mapify.Editor.Tools
                 "If true, the switches at either end will turn to different sides of the yard, if false they will " +
                 "instead face the same side"),
                 _yardOptions.AlternateSides);
+            GUI.enabled = _yardOptions.Half;
+            _yardOptions.AddBuffers = EditorGUILayout.Toggle(new GUIContent("Add buffers",
+                "If true, a buffer stop will be placed at the end of each track of a half yard"),
+                _yardOptions.AddBuffers);
             GUI.enabled = true;
+
+            if (_yardOptions.Half && _yardOptions.AddBuffers)
+            {
+                Require(BufferPrefab, "Buffer prefab");
+            }
+
             _yardOptions.MinimumLength = EditorGUILayout.FloatField(new GUIContent("Minimum siding length",
                 "The minimum length of the straigth part of a siding of this yard"),
                 _yardOptions.MinimumLength);
@@ -535,7 +631,7 @@ namespace Mapify.Editor.Tools
             }
 
             DrawOrientationGUI("Choose which side the track diverges to");
-            DrawSwitchPointGUI();
+            DrawVanillaSwitchPointGUI();
 
             if (_connectingPoint == SwitchPoint.Through)
             {

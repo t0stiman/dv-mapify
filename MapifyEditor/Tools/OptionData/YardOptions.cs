@@ -9,6 +9,7 @@ namespace Mapify.Editor.Tools.OptionData
         private int _tracksMainSide = 1;
         private int _tracksOtherSide = 1;
         private bool _half = false;
+        private bool _addBuffers = false;
         private bool _alternateSides = true;
         private float _minimumLength = 24.0f;
         private string _stationId = "";
@@ -19,6 +20,7 @@ namespace Mapify.Editor.Tools.OptionData
         public int TracksMainSide { get => _tracksMainSide; set => _tracksMainSide = Mathf.Max(value, 1); }
         public int TracksOtherSide { get => _tracksOtherSide; set => _tracksOtherSide = Mathf.Max(value, 0); }
         public bool Half { get => _half; set => _half = value; }
+        public bool AddBuffers { get => _addBuffers; set => _addBuffers = value; }
         public bool AlternateSides { get => _alternateSides; set => _alternateSides = value; }
         public float MinimumLength { get => _minimumLength; set => _minimumLength = Mathf.Max(value, 0.0f); }
         public string StationId { get => _stationId; set => _stationId = value; }
@@ -27,19 +29,5 @@ namespace Mapify.Editor.Tools.OptionData
         public bool ReverseNumbers { get => _reverseNumbers; set => _reverseNumbers = value; }
 
         public static YardOptions DefaultOptions { get; private set; } = new YardOptions();
-
-        public YardOptions(int tracksMainSide = 1, int tracksOtherSide = 1, bool half = false, bool alternateSides = true, float minimumLength = 24.0f,
-            string stationId = "", char yardId = 'B', byte startTrackId = 1, bool reverseNumbers = false)
-        {
-            TracksMainSide = tracksMainSide;
-            TracksOtherSide = tracksOtherSide;
-            Half = half;
-            AlternateSides = alternateSides;
-            MinimumLength = minimumLength;
-            StationId = stationId;
-            YardId = yardId;
-            StartTrackId = startTrackId;
-            ReverseNumbers = reverseNumbers;    
-        }
     }
 }

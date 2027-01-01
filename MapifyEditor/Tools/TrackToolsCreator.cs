@@ -1,7 +1,6 @@
 using Mapify.Editor.Tools.OptionData;
 using Mapify.Editor.Utils;
 using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
 using static Mapify.Editor.Tools.ToolEnums;
 
@@ -26,6 +25,200 @@ namespace Mapify.Editor.Tools
             t.transform.position = position;
 
             return t;
+        }
+
+        // Multi-track helper methods.
+        /// <summary>
+        /// Calculates the offset position for a parallel track.
+        /// </summary>
+        /// <param name="position">Original position.</param>
+        /// <param name="direction">Forward direction of the track.</param>
+        /// <param name="offset">Lateral offset distance.</param>
+        /// <param name="toLeft">Whether to offset to the left (true) or right (false).</param>
+        /// <returns>The offset position.</returns>
+        private static Vector3 CalculateParallelOffset(Vector3 position, Vector3 direction, float offset, bool toLeft)
+        {
+            // Get perpendicular direction (cross with up vector)
+            Vector3 perpendicular = Vector3.Cross(Vector3.up, direction.normalized).normalized;
+            // Flip for left side
+            if (toLeft)
+            {
+                perpendicular = -perpendicular;
+            }
+            return position + perpendicular * offset;
+        }
+
+        /// <summary>
+        /// Offsets a bezier curve laterally for parallel track creation.
+        /// Uses radius-based scaling for circular arcs and tangent-based offsetting for general curves.
+        /// </summary>
+        /// <param name="bezier">Original bezier curve.</param>
+        /// <param name="offset">Lateral offset distance.</param>
+        /// <param name="toLeft">Whether to offset to the left (true) or right (false).</param>
+        /// <returns>The offset bezier curve.</returns>
+        public static SimpleBezier OffsetBezier(SimpleBezier bezier, float offset, bool toLeft)
+        {
+            // Calculate tangents at endpoints
+            Vector3 tangent0 = GetBezierTangent(bezier, 0f);
+            if (tangent0.sqrMagnitude < 0.0001f)
+                tangent0 = bezier.P3 - bezier.P0;
+
+            Vector3 tangent1 = GetBezierTangent(bezier, 1f);
+            if (tangent1.sqrMagnitude < 0.0001f)
+                tangent1 = bezier.P3 - bezier.P0;
+
+            // Offset endpoints perpendicular to tangents
+            Vector3 offsetP0 = CalculateParallelOffset(bezier.P0, tangent0, offset, toLeft);
+            Vector3 offsetP3 = CalculateParallelOffset(bezier.P3, tangent1, offset, toLeft);
+
+            // Calculate handle properties
+            Vector3 p0ToP1 = bezier.P1 - bezier.P0;
+            Vector3 p2ToP3 = bezier.P3 - bezier.P2;
+            float handleLength1 = p0ToP1.magnitude;
+            float handleLength2 = p2ToP3.magnitude;
+
+            // Estimate radius to detect circular arcs
+            float estimatedRadius = EstimateCircularRadius(bezier);
+
+            // Use radius-based scaling for circular arcs
+            if (estimatedRadius > 0.5f && estimatedRadius < 1000f)
+            {
+                // Determine if we're on inside or outside of curve
+                Vector3 handlePerp1 = Vector3.Cross(p0ToP1.normalized, Vector3.up).normalized;
+                Vector3 chord = bezier.P3 - bezier.P0;
+                bool curveGoesLeft = Vector3.Dot(handlePerp1, chord) > 0;
+                bool isInside = curveGoesLeft == toLeft;
+
+                // Calculate new radius and scaling ratio
+                float newRadius = isInside ? (estimatedRadius - offset) : (estimatedRadius + offset);
+                if (newRadius < 0.1f) newRadius = 0.1f;
+                float radiusRatio = newRadius / estimatedRadius;
+
+                // Scale handle lengths proportionally
+                float newHandleLength1 = handleLength1 * radiusRatio;
+                float newHandleLength2 = handleLength2 * radiusRatio;
+
+                // Apply scaled handles using tangent directions
+                Vector3 offsetP1 = offsetP0 + tangent0.normalized * newHandleLength1;
+                Vector3 offsetP2 = offsetP3 - tangent1.normalized * newHandleLength2;
+
+                return new SimpleBezier(offsetP0, offsetP1, offsetP2, offsetP3);
+            }
+            else
+            {
+                // Fall back to perpendicular offset for non-circular curves
+                Vector3 handleDir1 = p0ToP1.normalized;
+                Vector3 handleDir2 = p2ToP3.normalized;
+
+                Vector3 offsetP1 = CalculateParallelOffset(bezier.P1, handleDir1, offset, toLeft);
+                Vector3 offsetP2 = CalculateParallelOffset(bezier.P2, handleDir2, offset, toLeft);
+
+                return new SimpleBezier(offsetP0, offsetP1, offsetP2, offsetP3);
+            }
+        }
+
+        /// <summary>
+        /// Estimates the radius of a circular arc from a bezier curve.
+        /// </summary>
+        private static float EstimateCircularRadius(SimpleBezier bezier)
+        {
+            // Sample 3 points and fit a circle through them
+            Vector3 p1 = bezier.P0;
+            Vector3 p2 = GetBezierPoint(bezier, 0.5f);
+            Vector3 p3 = bezier.P3;
+
+            // Calculate radius from 3 points using circumradius formula
+            float a = (p2 - p1).magnitude;
+            float b = (p3 - p2).magnitude;
+            float c = (p1 - p3).magnitude;
+
+            if (a < 0.01f || b < 0.01f || c < 0.01f) return float.MaxValue;
+
+            // Area using Heron's formula
+            float s = (a + b + c) * 0.5f;
+            float area = Mathf.Sqrt(Mathf.Max(0, s * (s - a) * (s - b) * (s - c)));
+
+            if (area < 0.001f) return float.MaxValue;
+
+            float radius = (a * b * c) / (4f * area);
+
+            return radius;
+        }
+
+        /// <summary>
+        /// Calculate a point on the bezier curve at parameter t.
+        /// </summary>
+        private static Vector3 GetBezierPoint(SimpleBezier bezier, float t)
+        {
+            float oneMinusT = 1f - t;
+            float oneMinusTCubed = oneMinusT * oneMinusT * oneMinusT;
+            float oneMinusTSquared = oneMinusT * oneMinusT;
+            float tSquared = t * t;
+            float tCubed = tSquared * t;
+
+            return oneMinusTCubed * bezier.P0
+                 + 3f * oneMinusTSquared * t * bezier.P1
+                 + 3f * oneMinusT * tSquared * bezier.P2
+                 + tCubed * bezier.P3;
+        }
+
+        /// <summary>
+        /// Calculate the tangent vector at a specific point on a bezier curve.
+        /// </summary>
+        /// <param name="bezier">The bezier curve.</param>
+        /// <param name="t">Parameter t (0 to 1).</param>
+        /// <returns>The tangent vector at point t.</returns>
+        private static Vector3 GetBezierTangent(SimpleBezier bezier, float t)
+        {
+            // Derivative of cubic bezier: B'(t) = 3(1-t)²(P1-P0) + 6(1-t)t(P2-P1) + 3t²(P3-P2)
+            float oneMinusT = 1f - t;
+            float oneMinusTSquared = oneMinusT * oneMinusT;
+            float tSquared = t * t;
+
+            Vector3 tangent = 3f * oneMinusTSquared * (bezier.P1 - bezier.P0)
+                            + 6f * oneMinusT * t * (bezier.P2 - bezier.P1)
+                            + 3f * tSquared * (bezier.P3 - bezier.P2);
+
+            return tangent.sqrMagnitude > 0.0001f ? tangent : (bezier.P3 - bezier.P0);
+        }
+
+        /// <summary>
+        /// Generates offset bezier curves for parallel tracks on circular arcs.
+        /// This properly adjusts the radius to maintain constant track spacing.
+        /// </summary>
+        /// <param name="attachPoint">Attachment point for the main track.</param>
+        /// <param name="handlePosition">Handle of the attachment point.</param>
+        /// <param name="orientation">Whether the curve turns left or right.</param>
+        /// <param name="radius">Radius of the main track in meters.</param>
+        /// <param name="arc">Arc in degrees.</param>
+        /// <param name="maxArc">Maximum arc before splitting.</param>
+        /// <param name="endGrade">Grade at the end.</param>
+        /// <param name="offset">Lateral offset distance.</param>
+        /// <param name="toLeft">Whether to offset to the left.</param>
+        /// <returns>Array of offset bezier curves.</returns>
+        public static SimpleBezier[] GenerateOffsetCurveBeziers(Vector3 attachPoint, Vector3 handlePosition,
+            TrackOrientation orientation, float radius, float arc, float maxArc, float endGrade,
+            float offset, bool toLeft)
+        {
+            // Calculate the adjusted radius for the parallel track
+            // For curves turning left, offset to left means smaller radius (inside), right means larger (outside)
+            // For curves turning right, it's the opposite
+            bool isLeftCurve = orientation == TrackOrientation.Left;
+
+            // Determine if this parallel track is on the inside or outside of the curve
+            bool isInside = (isLeftCurve && toLeft) || (!isLeftCurve && !toLeft);
+
+            // Adjust radius - inside tracks have smaller radius, outside tracks have larger radius
+            float adjustedRadius = isInside ? (radius - offset) : (radius + offset);
+
+            // Make sure we don't go to zero or negative radius
+            if (adjustedRadius < 0.1f)
+            {
+                adjustedRadius = 0.1f;
+            }
+
+            // Generate the curve with the adjusted radius
+            return GenerateCurveBeziers(attachPoint, handlePosition, orientation, adjustedRadius, arc, maxArc, endGrade);
         }
 
         // Bézier generation.
@@ -145,6 +338,98 @@ namespace Mapify.Editor.Tools
 
         // Normal pieces
 
+        /// <summary>
+        /// Instantiates a main <see cref="Track"/> and its parallel tracks under a new container.
+        /// </summary>
+        /// <param name="parent">The parent <see cref="Transform"/> for the container.</param>
+        /// <param name="containerName">Container name without the track count.</param>
+        /// <param name="mainCurves">Consecutive bezier segments of the main track.</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
+        /// <param name="spacing">Distance between parallel tracks.</param>
+        /// <returns>The main track at index 0 and the parallel tracks in the order of <see cref="GetParallelOffsets"/>.</returns>
+        private static Track[] CreateParallelTracks(Transform parent, string containerName, SimpleBezier[] mainCurves,
+            int leftCount, int rightCount, float spacing)
+        {
+            var offsets = GetParallelOffsets(leftCount, rightCount, spacing);
+            Track[] tracks = new Track[offsets.Length + 1];
+
+            GameObject container = new GameObject($"{containerName}[{tracks.Length} tracks]");
+            container.transform.parent = parent;
+            container.transform.position = mainCurves[0].P0;
+
+            tracks[0] = CreateTrackFromCurves("Track 0 (Main)", container.transform, mainCurves);
+
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                var (toLeft, offset) = offsets[i];
+                int sideIndex = toLeft ? i - rightCount + 1 : i + 1;
+
+                tracks[i + 1] = CreateTrackFromCurves($"Track {i + 1} ({(toLeft ? "Left" : "Right")} {sideIndex})",
+                    container.transform, OffsetBeziers(mainCurves, offset, toLeft));
+            }
+
+            return tracks;
+        }
+
+        /// <summary>
+        /// Side and distance from the main track of every parallel track. Right side tracks come first.
+        /// </summary>
+        public static (bool ToLeft, float Offset)[] GetParallelOffsets(int leftCount, int rightCount, float spacing)
+        {
+            var offsets = new (bool ToLeft, float Offset)[leftCount + rightCount];
+
+            for (int i = 0; i < rightCount; i++)
+            {
+                offsets[i] = (false, spacing * (i + 1));
+            }
+
+            for (int i = 0; i < leftCount; i++)
+            {
+                offsets[rightCount + i] = (true, spacing * (i + 1));
+            }
+
+            return offsets;
+        }
+
+        /// <summary>
+        /// Offsets every segment of a multi-segment curve with <see cref="OffsetBezier"/>.
+        /// </summary>
+        public static SimpleBezier[] OffsetBeziers(SimpleBezier[] curves, float offset, bool toLeft)
+        {
+            SimpleBezier[] result = new SimpleBezier[curves.Length];
+
+            for (int i = 0; i < curves.Length; i++)
+            {
+                result[i] = OffsetBezier(curves[i], offset, toLeft);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Instantiates a <see cref="Track"/> made of consecutive bezier segments.
+        /// </summary>
+        private static Track CreateTrackFromCurves(string name, Transform parent, SimpleBezier[] curves)
+        {
+            Track t = GetEmptyTrack(name, parent, curves[0].P0);
+            BezierPoint bp = t.Curve.AddPointAt(curves[0].P0);
+            bp.handleStyle = BezierPoint.HandleStyle.Broken;
+
+            foreach (SimpleBezier curve in curves)
+            {
+                bp.globalHandle2 = curve.P1;
+                bp = t.Curve.AddPointAt(curve.P3);
+                bp.handleStyle = BezierPoint.HandleStyle.Connected;
+                bp.globalHandle1 = curve.P2;
+            }
+
+            t.Curve.Last().handleStyle = BezierPoint.HandleStyle.Broken;
+            t.Curve.Last().handle2 = Vector3.zero;
+
+            return t;
+        }
+
         // Straights.
         /// <summary>
         /// Instantiates a straight <see cref="Track"/> and returns it.
@@ -174,6 +459,27 @@ namespace Mapify.Editor.Tools
             bp.globalHandle1 = curves[0].P2;
 
             return t;
+        }
+
+        /// <summary>
+        /// Instantiates multiple parallel straight <see cref="Track"/>s and returns them.
+        /// </summary>
+        /// <param name="parent">The parent <see cref="Transform"/> for the new tracks.</param>
+        /// <param name="attachPoint">Attachment point for the main track.</param>
+        /// <param name="handlePosition">Handle of the attachment point for the main track.</param>
+        /// <param name="length">Horizontal length for the tracks.</param>
+        /// <param name="endGrade">Grade at the end of the tracks.</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
+        /// <param name="spacing">Distance between parallel tracks.</param>
+        /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
+        public static Track[] CreateStraightMulti(Transform parent, Vector3 attachPoint, Vector3 handlePosition,
+            float length, float endGrade, int leftCount, int rightCount, float spacing)
+        {
+            var mainCurves = GenerateStraightBezier(attachPoint, handlePosition, length, endGrade);
+
+            return CreateParallelTracks(parent, $"[Straight Multi][{length}m]", mainCurves,
+                leftCount, rightCount, spacing);
         }
 
         /// <summary>
@@ -237,6 +543,31 @@ namespace Mapify.Editor.Tools
             return t;
         }
 
+        /// <summary>
+        /// Instantiates multiple parallel <see cref="Track"/>s that approximate circular arcs and returns them.
+        /// </summary>
+        /// <param name="parent">The parent <see cref="Transform"/> for the new tracks.</param>
+        /// <param name="attachPoint">Attachment point for the main track.</param>
+        /// <param name="handlePosition">Handle of the attachment point for the main track.</param>
+        /// <param name="orientation">Whether the curve turns left or right.</param>
+        /// <param name="radius">Radius in meters.</param>
+        /// <param name="arc">Arc in degrees.</param>
+        /// <param name="maxArc">Maximum arc allowed before the curve needs to be divided into multiple parts.</param>
+        /// <param name="endGrade">The grade at the end of the tracks.</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
+        /// <param name="spacing">Distance between parallel tracks.</param>
+        /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
+        public static Track[] CreateArcCurveMulti(Transform parent, Vector3 attachPoint, Vector3 handlePosition,
+            TrackOrientation orientation, float radius, float arc, float maxArc, float endGrade,
+            int leftCount, int rightCount, float spacing)
+        {
+            var mainCurves = GenerateCurveBeziers(attachPoint, handlePosition, orientation, radius, arc, maxArc, endGrade);
+
+            return CreateParallelTracks(parent, $"[Arc Curve Multi {orientation}][R{radius}m][{arc}°]", mainCurves,
+                leftCount, rightCount, spacing);
+        }
+
         // Switches.
         /// <summary>
         /// Instantiates a <see cref="Switch"/>.
@@ -251,15 +582,14 @@ namespace Mapify.Editor.Tools
         /// <returns>The instantiated <see cref="Track"/>.</returns>
         /// <remarks>
         /// Derail Valley switches are static assets, and their tracks cannot be changed.
-        /// <para>The switches are also always made at a grade of <b>0%</b>.</para> 
+        /// <para>The switches are also always made at a grade of <b>0%</b>.</para>
         /// </remarks>
-        public static Switch CreateSwitch(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
+        public static Switch CreateVanillaSwitch(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
             TrackOrientation orientation, SwitchPoint connectingPoint)
         {
             // Create switch object.
-            Switch s = Object.Instantiate(orientation == TrackOrientation.Left ? leftPrefab : rightPrefab);
+            Switch s = Object.Instantiate(orientation == TrackOrientation.Left ? leftPrefab : rightPrefab, parent, true);
             s.gameObject.name = $"[Switch {orientation}]";
-            s.transform.parent = parent;
             // Helper variables.
             Vector3 pivot;
             Quaternion rot;
@@ -296,6 +626,55 @@ namespace Mapify.Editor.Tools
             return s;
         }
 
+        /// <summary>
+        /// Creates a switch without the limitations of the base game switches
+        /// </summary>
+        public static CustomSwitch CreateCustomSwitch(Transform parent, Vector3 attachPoint, Vector3 handlePosition, int switchBranchesCount, float radius, float arc, float endGrade)
+        {
+            var switchObject = new GameObject($"[Switch w/ {switchBranchesCount} branches]");
+            switchObject.transform.position = attachPoint;
+            switchObject.transform.parent = parent;
+
+            var switchComponent = switchObject.AddComponent<CustomSwitch>();
+
+            switchComponent.defaultBranch = 0;
+            switchComponent.standSide = CustomSwitch.StandSide.LEFT;
+
+            var tracks = new Track[switchBranchesCount];
+            var length = radius * arc * Mathf.Deg2Rad;
+
+            for (int branchIndex = 0; branchIndex < switchBranchesCount; branchIndex++)
+            {
+                if (switchBranchesCount % 2 == 1 && branchIndex == (switchBranchesCount-1) / 2)
+                {
+                    // middle track
+                    tracks[branchIndex] = CreateStraight(switchObject.transform, attachPoint, handlePosition, length, endGrade);
+                    continue;
+                }
+
+                TrackOrientation trackOrientation;
+                float thisRadius;
+
+                if (branchIndex < switchBranchesCount / 2.0)
+                {
+                    // left of center
+                    trackOrientation = TrackOrientation.Left;
+                    thisRadius = (branchIndex + 1) * radius;
+                }
+                else
+                {
+                    // right of center
+                    trackOrientation = TrackOrientation.Right;
+                    thisRadius = (switchBranchesCount - branchIndex) * radius;
+                }
+
+                var thisArc = length / thisRadius * Mathf.Rad2Deg;
+                tracks[branchIndex] = CreateArcCurve(switchObject.transform, attachPoint, handlePosition, trackOrientation, thisRadius, thisArc, 360, endGrade);
+            }
+
+            switchComponent.SetTracks(tracks);
+            return switchComponent;
+        }
 
         // Yards.
         /// <summary>
@@ -303,7 +682,6 @@ namespace Mapify.Editor.Tools
         /// </summary>
         /// <param name="leftPrefab">Prefab of a <see cref="Switch"/> with diverging track to the left.</param>
         /// <param name="rightPrefab">Prefab of a <see cref="Switch"/> with diverging track to the right.</param>
-        /// <param name="trackPrefab">The base track prefab.</param>
         /// <param name="parent">The parent <see cref="Transform"/> for the new track.</param>
         /// <param name="attachPoint">Attachment point for the first switch.</param>
         /// <param name="handlePosition">Handle of the attachment point for the first switch.</param>
@@ -319,6 +697,7 @@ namespace Mapify.Editor.Tools
         /// <param name="startingTrackId">The starting number of the sidings.</param>
         /// <param name="reverseNumbers">Whether the track numbers should increase FROM the starting ID or decrease TO the starting ID.</param>
         /// <param name="sidings">An array with all sidings.</param>
+        /// <param name="bufferPrefab">Buffer to place at the end of each siding of a half yard, or <c>null</c> for no buffers. Ignored for full yards.</param>
         /// <returns>An array with the <see cref="Switch"/>es at each end of the yard.</returns>
         /// <remarks>
         /// For yards with the same number of tracks on both sides, it is recommended to set <paramref name="alternateSides"/> to <c>true</c>.
@@ -341,16 +720,16 @@ namespace Mapify.Editor.Tools
         /// total tracks, will use the numbers 3, 4, 5, 6, and 7 always, but the order will be reversed.
         /// </para>
         /// </remarks>
-        /// <seealso cref="CreateSwitch(Switch, Switch, Transform, Vector3, Vector3, TrackOrientation, SwitchPoint, bool)"/>
+        /// <seealso cref="CreateVanillaSwitch"/>
         public static Switch[] CreateYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
             TrackOrientation orientation, float trackDistance, int mainSideTracks, int otherSideTracks, bool half, bool alternateSides, float minimumLength,
-            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, out Track[] sidings)
+            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, out Track[] sidings, BufferStop bufferPrefab = null)
         {
             if (half)
             {
                 return CreateHalfYard(leftPrefab, rightPrefab, parent, attachPoint, handlePosition, orientation, trackDistance,
                     mainSideTracks, otherSideTracks, minimumLength, stationId, yardId, startingTrackId, reverseNumbers,
-                    out sidings);
+                    bufferPrefab, out sidings);
             }
             else
             {
@@ -373,14 +752,16 @@ namespace Mapify.Editor.Tools
         /// <param name="trackDistance">The distance between the sidings.</param>
         /// <param name="yardOptions">Settings for the creation of the yard.</param>
         /// <param name="sidings">An array with all sidings.</param>
+        /// <param name="bufferPrefab">Buffer to place at the end of each siding, if <see cref="YardOptions.AddBuffers"/> is set on a half yard.</param>
         /// <returns>An array with the <see cref="Switch"/>es at each end of the yard.</returns>
         /// <seealso cref="CreateYard(Switch, Switch, Track, Transform, Vector3, Vector3, TrackOrientation, float, int, int, bool, float, string, char, byte, bool)"/>
         public static Switch[] CreateYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
-            TrackOrientation orientation, float trackDistance, YardOptions yardOptions, out Track[] sidings)
+            TrackOrientation orientation, float trackDistance, YardOptions yardOptions, out Track[] sidings, BufferStop bufferPrefab = null)
         {
             return CreateYard(leftPrefab, rightPrefab, parent, attachPoint, handlePosition, orientation, trackDistance,
                 yardOptions.TracksMainSide, yardOptions.TracksOtherSide, yardOptions.Half, yardOptions.AlternateSides, yardOptions.MinimumLength,
-                yardOptions.StationId, yardOptions.YardId, yardOptions.StartTrackId, yardOptions.ReverseNumbers, out sidings);
+                yardOptions.StationId, yardOptions.YardId, yardOptions.StartTrackId, yardOptions.ReverseNumbers, out sidings,
+                yardOptions.AddBuffers ? bufferPrefab : null);
         }
 
         private static Switch[] CreateFullYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
@@ -416,7 +797,7 @@ namespace Mapify.Editor.Tools
 
             // Create the switches for the first side.
             side1 = CreateSwitchSprawl(leftPrefab, rightPrefab, startObj.transform, attachPoint, handlePosition,
-                orientation, mainSideTracks, trackDistance, out s, out merge1);
+                orientation, mainSideTracks, trackDistance, stationId, out s, out merge1);
             mid = s.GetThroughPoint();
             start = s;
 
@@ -428,8 +809,10 @@ namespace Mapify.Editor.Tools
                     TrackToolsHelper.CalculateYardMidSwitchDistance(trackDistance), 0);
                 side2 = CreateSwitchSprawl(leftPrefab, rightPrefab, startObj.transform,
                     t.Curve[1].position, t.Curve[1].globalHandle1, FlipOrientation(orientation), otherSideTracks,
-                    trackDistance, out s, out merge2);
+                    trackDistance, stationId, out s, out merge2);
                 mid = s.GetThroughPoint();
+
+                MakeMiscYardIfNeeded(t, stationId);
             }
 
             // Store the start of the middle track before we do the other side.
@@ -445,7 +828,7 @@ namespace Mapify.Editor.Tools
             if (alternateSides && otherSideTracks > 0)
             {
                 side4 = CreateSwitchSprawl(leftPrefab, rightPrefab, endObj.transform, attachPoint, attachPoint + dir,
-                    orientation, otherSideTracks, trackDistance, out s, out merge4);
+                    orientation, otherSideTracks, trackDistance, stationId, out s, out merge4);
                 mid = s.GetThroughPoint();
                 // Final switch, return it later.
                 end = s;
@@ -455,13 +838,15 @@ namespace Mapify.Editor.Tools
                     TrackToolsHelper.CalculateYardMidSwitchDistance(trackDistance), 0);
                 side3 = CreateSwitchSprawl(leftPrefab, rightPrefab, endObj.transform,
                     t.Curve[1].position, t.Curve[1].globalHandle1, FlipOrientation(orientation), mainSideTracks,
-                    trackDistance, out s, out merge3);
+                    trackDistance, stationId, out s, out merge3);
                 mid = s.GetThroughPoint();
+
+                MakeMiscYardIfNeeded(t, stationId);
             }
             else
             {
                 side3 = CreateSwitchSprawl(leftPrefab, rightPrefab, endObj.transform, attachPoint, attachPoint + dir,
-                    FlipOrientation(orientation), mainSideTracks, trackDistance, out s, out merge3);
+                    FlipOrientation(orientation), mainSideTracks, trackDistance, stationId, out s, out merge3);
                 mid = s.GetThroughPoint();
                 // Final switch, return it later.
                 end = s;
@@ -473,8 +858,10 @@ namespace Mapify.Editor.Tools
                     t = CreateStraight(endObj.transform, mid.position, mid.globalHandle1,
                         TrackToolsHelper.CalculateYardMidSwitchDistance(trackDistance), 0);
                     side4 = CreateSwitchSprawl(leftPrefab, rightPrefab, endObj.transform,
-                        t.Curve[1].position, t.Curve[1].globalHandle1, orientation, otherSideTracks, trackDistance, out s, out merge4);
+                        t.Curve[1].position, t.Curve[1].globalHandle1, orientation, otherSideTracks, trackDistance, stationId, out s, out merge4);
                     mid = s.GetThroughPoint();
+
+                    MakeMiscYardIfNeeded(t, stationId);
                 }
             }
 
@@ -597,13 +984,16 @@ namespace Mapify.Editor.Tools
             Object.DestroyImmediate(startObj);
             Object.DestroyImmediate(endObj);
 
+            AssignStationIdToSwitches(yardObj, stationId);
+            EnsureScale(yardObj);
+
             sidings = storageTracks.ToArray();
             return new Switch[] { start, end };
         }
 
         private static Switch[] CreateHalfYard(Switch leftPrefab, Switch rightPrefab, Transform parent, Vector3 attachPoint, Vector3 handlePosition,
             TrackOrientation orientation, float trackDistance, int mainSideTracks, int otherSideTracks, float minimumLength,
-            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, out Track[] sidings)
+            string stationId, char yardId, byte startingTrackId, bool reverseNumbers, BufferStop bufferPrefab, out Track[] sidings)
         {
             if (mainSideTracks < 1)
             {
@@ -639,7 +1029,7 @@ namespace Mapify.Editor.Tools
 
             // Create the switches for the first side.
             side1 = CreateSwitchSprawl(leftPrefab, rightPrefab, startObj.transform, attachPoint, handlePosition,
-                orientation, mainSideTracks, trackDistance, out s, out merge1);
+                orientation, mainSideTracks, trackDistance, stationId, out s, out merge1);
             mid = s.GetThroughPoint();
             start = s;
 
@@ -651,8 +1041,10 @@ namespace Mapify.Editor.Tools
                     TrackToolsHelper.CalculateYardMidSwitchDistance(trackDistance), 0);
                 side2 = CreateSwitchSprawl(leftPrefab, rightPrefab, startObj.transform,
                     t.Curve[1].position, t.Curve[1].globalHandle1, FlipOrientation(orientation), otherSideTracks,
-                    trackDistance, out s, out merge2);
+                    trackDistance, stationId, out s, out merge2);
                 mid = s.GetThroughPoint();
+
+                MakeMiscYardIfNeeded(t, stationId);
             }
 
             // Create an empty GameObject to be the parent of the whole yard.
@@ -805,18 +1197,42 @@ namespace Mapify.Editor.Tools
 
             Object.DestroyImmediate(startObj);
 
+            AssignStationIdToSwitches(yardObj, stationId);
+            EnsureScale(yardObj);
+
+            // Place a buffer at the end of the tracks
+            if (bufferPrefab)
+            {
+                void AddBuffer(Vector3 trackEnd)
+                {
+                    CreateBuffer(bufferPrefab, yardObj.transform, trackEnd, trackEnd - dir);
+                }
+
+                foreach (Vector3 trackEnd in side3)
+                {
+                    AddBuffer(trackEnd);
+                }
+
+                AddBuffer(midEnd);
+
+                foreach (Vector3 trackEnd in side4)
+                {
+                    AddBuffer(trackEnd);
+                }
+            }
+
             sidings = storageTracks.ToArray();
             return new Switch[] { start };
         }
 
         // Switches on each side of the yard.
         private static List<BezierPoint> CreateSwitchSprawl(Switch leftPrefab, Switch rightPrefab, Transform parent,
-            Vector3 attachPoint, Vector3 handlePosition, TrackOrientation orientation, int sideTracks, float trackDistance, out Switch start,
-            out Track[] endMerge)
+            Vector3 attachPoint, Vector3 handlePosition, TrackOrientation orientation, int sideTracks, float trackDistance, string stationId,
+            out Switch start, out Track[] endMerge)
         {
             // Starting switch.
             // Switch stands are all on the outside of the yard.
-            start = CreateSwitch(leftPrefab, rightPrefab, parent, attachPoint, handlePosition, orientation, SwitchPoint.Joint);
+            start = CreateVanillaSwitch(leftPrefab, rightPrefab, parent, attachPoint, handlePosition, orientation, SwitchPoint.Joint);
             start.standSide = Switch.StandSide.DIVERGING;
             start.defaultState = Switch.StandSide.THROUGH;
             Switch s = start;
@@ -838,13 +1254,15 @@ namespace Mapify.Editor.Tools
             for (int i = 1; i < sideTracks; i++)
             {
                 t = CreateStraight(parent, now.position, now.globalHandle1, length, 0);
-                s = CreateSwitch(leftPrefab, rightPrefab, parent, t.Curve[1].position, t.Curve[1].globalHandle1,
+                s = CreateVanillaSwitch(leftPrefab, rightPrefab, parent, t.Curve[1].position, t.Curve[1].globalHandle1,
                     orientation, SwitchPoint.Joint);
                 now = s.GetThroughPoint();
                 points.Add(s.GetDivergingPoint());
                 s.standSide = Switch.StandSide.THROUGH;
                 s.defaultState = Switch.StandSide.THROUGH;
                 length = sideL;
+
+                MakeMiscYardIfNeeded(t, stationId);
             }
 
             // Final track gets no switch.
@@ -869,7 +1287,34 @@ namespace Mapify.Editor.Tools
             t.stationId = stationId;
             t.trackType = TrackType.Storage;
             // Colour isn't updated until OnValidate() is called so force it to be updated.
-            t.Curve.drawColor = Track.COLOR_STORAGE;
+            t.UpdateColor();
+        }
+
+        private static void AssignStationIdToSwitches(GameObject go, string stationId)
+        {
+            foreach (var item in go.GetComponentsInChildren<SwitchBase>(true))
+            {
+                item.stationId = stationId;
+            }
+        }
+
+        private static void MakeMiscYardIfNeeded(Track t, string stationId)
+        {
+            if (!string.IsNullOrEmpty(stationId))
+            {
+                t.stationId = stationId;
+                t.trackType = TrackType.MiscYard;
+                t.UpdateColor();
+            }
+        }
+
+        // I'm not sure what broke to make this necessary.
+        private static void EnsureScale(GameObject go)
+        {
+            foreach (var transform in go.GetComponentsInChildren<Transform>())
+            {
+                transform.localScale = Vector3.one;
+            }
         }
 
         // Turntables.
@@ -1106,7 +1551,7 @@ namespace Mapify.Editor.Tools
         {
             GameObject crossObj = new GameObject($"[Crossover {orientation}]");
             crossObj.transform.parent = parent;
-            crossObj.transform.position = attachPoint;
+            // Don't set position - keep at parent's origin so child positions work correctly
 
             SwitchPoint sp;
 
@@ -1119,7 +1564,7 @@ namespace Mapify.Editor.Tools
                 sp = SwitchPoint.Joint;
             }
 
-            Switch s1 = CreateSwitch(leftPrefab, rightPrefab, crossObj.transform,
+            Switch s1 = CreateVanillaSwitch(leftPrefab, rightPrefab, crossObj.transform,
                 attachPoint, handlePosition, orientation, sp);
             BezierPoint bp1 = s1.GetDivergingPoint();
 
@@ -1132,7 +1577,7 @@ namespace Mapify.Editor.Tools
 
             point = point + (dir * switchDistance) + offset;
 
-            Switch s2 = CreateSwitch(leftPrefab, rightPrefab, crossObj.transform,
+            Switch s2 = CreateVanillaSwitch(leftPrefab, rightPrefab, crossObj.transform,
                 point, point - dir, orientation, SwitchPoint.Through);
             BezierPoint bp2 = s2.GetDivergingPoint();
 
@@ -1206,7 +1651,7 @@ namespace Mapify.Editor.Tools
             // Create the parent object.
             GameObject obj = new GameObject("[Double Slip]");
             obj.transform.parent = parent;
-            obj.transform.position = attachPoint;
+            // Don't set position - keep at parent's origin so child positions work correctly
 
             // Double slips use the switch radius for the curve.
             float radius = TrackToolsHelper.CalculateSwitchRadius(leftPrefab);
@@ -1217,10 +1662,10 @@ namespace Mapify.Editor.Tools
 
             // First side.
             // Creates a switch, a curve, and then another switch connected through its diverging track.
-            Switch s00 = CreateSwitch(leftPrefab, rightPrefab, obj.transform, attachPoint, handlePosition, orientation, SwitchPoint.Joint);
+            Switch s00 = CreateVanillaSwitch(leftPrefab, rightPrefab, obj.transform, attachPoint, handlePosition, orientation, SwitchPoint.Joint);
             bp = s00.GetDivergingPoint();
             bp = CreateArcCurve(obj.transform, bp.position, bp.globalHandle1, orientation, radius, arc, 180.0f, 0).Curve.Last();
-            Switch s01 = CreateSwitch(leftPrefab, rightPrefab, obj.transform, bp.position, bp.globalHandle1,
+            Switch s01 = CreateVanillaSwitch(leftPrefab, rightPrefab, obj.transform, bp.position, bp.globalHandle1,
                 FlipOrientation(orientation), SwitchPoint.Diverging);
 
             // Calculate the middle crossover's position by interesecting the 2 through tracks.
@@ -1233,10 +1678,10 @@ namespace Mapify.Editor.Tools
             Vector3 next = MathHelper.MirrorAround(attachPoint, mid);
 
             // Repeat the process for the other side.
-            Switch s10 = CreateSwitch(leftPrefab, rightPrefab, obj.transform, next, next + dir, orientation, SwitchPoint.Joint);
+            Switch s10 = CreateVanillaSwitch(leftPrefab, rightPrefab, obj.transform, next, next + dir, orientation, SwitchPoint.Joint);
             bp = s10.GetDivergingPoint();
             bp = CreateArcCurve(obj.transform, bp.position, bp.globalHandle1, orientation, radius, arc, 180.0f, 0).Curve.Last();
-            Switch s11 = CreateSwitch(leftPrefab, rightPrefab, obj.transform, bp.position, bp.globalHandle1,
+            Switch s11 = CreateVanillaSwitch(leftPrefab, rightPrefab, obj.transform, bp.position, bp.globalHandle1,
                 FlipOrientation(orientation), SwitchPoint.Diverging);
 
             CreateConnect2Point(obj.transform, s00.GetThroughPoint(), s10.GetThroughPoint(), false, false, 1.0f);
@@ -1273,6 +1718,26 @@ namespace Mapify.Editor.Tools
             t.gameObject.name = $"[Bezier Track {t.GetHorizontalLength():F3}m]";
 
             return t;
+        }
+
+        /// <summary>
+        /// Instantiates multiple parallel bezier <see cref="Track"/>s and returns them.
+        /// </summary>
+        /// <param name="parent">The parent <see cref="Transform"/> for the new tracks.</param>
+        /// <param name="p0">The starting point of the main track.</param>
+        /// <param name="p1">The handle at the starting point.</param>
+        /// <param name="p2">The handle at the ending point.</param>
+        /// <param name="p3">The ending point of the main track.</param>
+        /// <param name="leftCount">Number of parallel tracks on the left side.</param>
+        /// <param name="rightCount">Number of parallel tracks on the right side.</param>
+        /// <param name="spacing">Distance between parallel tracks.</param>
+        /// <returns>Array of instantiated <see cref="Track"/>s with the main track at index 0.</returns>
+        public static Track[] CreateBezierMulti(Transform parent, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3,
+            int leftCount, int rightCount, float spacing)
+        {
+            var mainCurves = new SimpleBezier[] { new SimpleBezier(p0, p1, p2, p3) };
+
+            return CreateParallelTracks(parent, "[Bezier Multi]", mainCurves, leftCount, rightCount, spacing);
         }
     }
 }

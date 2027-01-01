@@ -1,5 +1,4 @@
 ﻿using System;
-using System.IO;
 using HarmonyLib;
 using Mapify.Map;
 using UnityModManagerNet;
@@ -9,8 +8,7 @@ namespace Mapify
     public static class Mapify
     {
         private static UnityModManager.ModEntry ModEntry { get; set; }
-        private static Settings Settings;
-        private const string LOCALE_FILE = "locale.csv";
+        public static Settings Settings { get; private set; }
 
         internal static Harmony Harmony { get; private set; }
 
@@ -18,13 +16,16 @@ namespace Mapify
         {
             ModEntry = modEntry;
 
-            Settings = Settings.Load<Settings>(ModEntry);
+            Settings = UnityModManager.ModSettings.Load<Settings>(ModEntry);
             ModEntry.OnGUI = entry => Settings.Draw(entry);
             ModEntry.OnSaveGUI = entry => Settings.Save(entry);
 
             try
             {
-                LoadLocale();
+                if (!Locale.LoadCSV(ModEntry.Path))
+                {
+                    return false;
+                }
                 Maps.Init();
                 Patch();
             }
@@ -37,41 +38,33 @@ namespace Mapify
             return true;
         }
 
-        private static void LoadLocale()
-        {
-            string localePath = Path.Combine(ModEntry.Path, LOCALE_FILE);
-            if (!Locale.Load(localePath))
-                LogError($"Failed to find locale file at {localePath}! Please make sure it's there.");
-        }
-
         private static void Patch()
         {
-            Log("Patching...");
+            LogInfo("Patching...");
             Harmony = new Harmony(ModEntry.Info.Id);
             Harmony.PatchAll();
-            Log("Successfully patched");
+            LogInfo("Successfully patched");
         }
 
         #region Logging
 
-        public static void LogDebugExtreme(Func<object> resolver)
+        public static void LogDebugExtreme(object msg)
         {
-            if (Settings.ExtremelyVerboseLogging)
-                LogDebug(resolver);
+	        if (Settings.ExtremelyVerboseLogging)
+	        {
+		        LogDebug(msg);
+	        }
         }
 
-        public static void LogDebug(Func<object> resolver)
+        public static void LogDebug(object msg)
         {
-            LogDebug(resolver.Invoke());
+	        if (Settings.VerboseLogging)
+	        {
+		        ModEntry.Logger.Log($"[Debug] {msg}");
+	        }
         }
 
-        public static void LogDebug(object message)
-        {
-            if (Settings.VerboseLogging)
-                ModEntry.Logger.Log($"[Debug] {message}");
-        }
-
-        public static void Log(object msg)
+        public static void LogInfo(object msg)
         {
             ModEntry.Logger.Log($"[Info] {msg}");
         }

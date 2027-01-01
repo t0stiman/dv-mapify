@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using DV.Shops;
 using Mapify.Editor;
 using Mapify.Editor.Utils;
@@ -21,7 +20,7 @@ namespace Mapify.SceneInitializers.Vanilla.GameContent
             if (name.StartsWith("[") && name.EndsWith("]") && name != WorldStreamingInit.ORIGIN_SHIFT_CONTENT)
             {
                 VanillaAsset idx = (VanillaAsset)nextIdx++;
-                Mapify.LogDebug(() => $"Saved Vanilla Asset {idx} ({name})");
+                Mapify.LogDebug($"Saved Vanilla Asset {idx} ({name})");
                 yield return (idx, gameObject);
             }
 
@@ -100,8 +99,8 @@ namespace Mapify.SceneInitializers.Vanilla.GameContent
                 if (itemName.StartsWith("Key")) continue;
                 if (Enum.TryParse($"StoreItem{itemName}", true, out VanillaAsset asset))
                     yield return (asset, module.gameObject);
-                else
-                    Mapify.LogError($"Failed to find {nameof(VanillaAsset)} for shop item {itemName}");
+                // else
+                //     Mapify.LogError($"Failed to find {nameof(VanillaAsset)} for shop item {itemName}");
             }
 
             var shop = shopsParent.GetComponentInChildren<Shop>(true);

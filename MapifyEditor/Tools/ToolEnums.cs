@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Text;
-
 namespace Mapify.Editor.Tools
 {
     public static class ToolEnums
@@ -10,6 +6,12 @@ namespace Mapify.Editor.Tools
         {
             Left,
             Right
+        }
+
+        public enum SwitchType
+        {
+            Vanilla, // switches like in the base game
+            Custom   // more flexible type of switches, can have more than 2 branches and any shape
         }
 
         public enum SwitchPoint

@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using Mapify.Editor;
@@ -24,17 +24,27 @@ namespace MapifyEditor.Export.Validators
             Station[] stations = scenes.gameContentScene.GetAllComponents<Station>();
             foreach (Track track in tracks)
             {
-                track.Snap();
+                track.TrySnapTrack(true);
                 if (track.IsSwitch || track.IsTurntable)
                     continue;
 
                 if (PrefabUtility.IsPartOfPrefabInstance(track))
                     yield return Result.Warning("Track prefabs should be unpacked completely before being used", track);
 
-                if (track.trackType != TrackType.Road)
+                if (track.trackType == TrackType.Road)
+                {
+                    if (!string.IsNullOrWhiteSpace(track.stationId))
+                        yield return Result.Warning($"Track {track.name} will not be assigned to specified station {track.stationId} because {nameof(track.trackType)} is set to {track.trackType}", track);
+                }
+                else if (track.trackType == TrackType.MiscYard)
                 {
                     if (string.IsNullOrWhiteSpace(track.stationId))
-                        yield return Result.Error("Station ID not specified", track);
+                        yield return Result.Error($"Station ID not specified. Assign a station ID or make the track type '{nameof(TrackType.Road)}'", track);
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(track.stationId))
+                        yield return Result.Error($"Station ID not specified. Assign a station ID or make the track type '{nameof(TrackType.Road)}'", track);
                     else if (stations.All(station => station.stationID != track.stationId))
                         yield return Result.Error($"Failed to find station with ID {track.stationId}", track);
                     if (track.trackId < 1 || track.trackId > 99)
@@ -59,13 +69,13 @@ namespace MapifyEditor.Export.Validators
                 }
             }
 
-            List<Track> duplicateTracks = tracks.Where(x => x.trackType != TrackType.Road)
+            List<Track> duplicateTracks = tracks.Where(x => x.trackType != TrackType.Road && x.trackType != TrackType.MiscYard)
                 .GroupBy(x => $"{x.stationId}-{x.yardId}-{x.trackId}-{x.trackType}")
                 .Where(g => g.Count() > 1)
                 .SelectMany(g => g)
                 .ToList();
             foreach (Track duplicate in duplicateTracks)
-                yield return Result.Error($"Duplicate track {duplicate.name}", duplicate);
+                yield return Result.Error($"Duplicate track '{duplicate.name}' The combination of station ID + yard ID + track ID + track type must be unique", duplicate);
         }
     }
 }
