@@ -283,8 +283,8 @@ build/
 # Release builds
 dist/
 
-# User-specific refrence paths
-/Directory.Build.targets
+# User-specific reference paths
+/*.Build.targets
 
 # Custom map used for testing
 TestMap/

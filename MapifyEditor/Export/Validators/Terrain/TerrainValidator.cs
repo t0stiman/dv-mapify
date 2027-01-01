@@ -20,27 +20,41 @@ namespace MapifyEditor.Export.Validators
                 yield break;
             }
 
-            if (terrains[0].transform.position.x != 0 || terrains[0].transform.position.z != 0)
+            if (terrains[0].transform.position.x != 0 || terrains[0].transform.position.z != 0){
                 yield return Result.Error("Terrain must start at 0, 0 expanding on the positive X and Z axis'", terrains[0]);
-            if (terrains[0].transform.position.y < 0)
+            }
+            if (terrains[0].transform.position.y < 0){
                 yield return Result.Error("Terrain must be above Y 0", terrains[0]);
+            }
+
+            bool IsPowerOfTwo(int n) =>
+                n > 0 && (n & (n - 1)) == 0;
+
+            var tileSize = (int)terrains[0].terrainData.size.x;
+            if (!IsPowerOfTwo(tileSize))
+            {
+                yield return Result.Warning("A power of 2 terrain tile size is recommended. DV's hazmat spilling code relies on this", terrains[0]);
+            }
 
             bool anyFailed = false;
             foreach (Terrain terrain in terrains)
+            {
                 if (terrain.terrainData == null)
                 {
                     yield return Result.Error("Terrains must have a Terrain Data set", terrain);
                     anyFailed = true;
                 }
+            }
 
-            if (anyFailed)
-                yield break;
+            if (anyFailed) yield break;
 
             foreach (Terrain terrain in terrains
                          .GroupBy(t => t.terrainData)
                          .Where(g => g.Count() > 1)
                          .SelectMany(g => g))
+            {
                 yield return Result.Error($"Terrain '{terrain.name}' shares TerrainData '{terrain.terrainData.name}' with another Terrain!", terrain);
+            }
 
             #region Material & Size
 
@@ -50,11 +64,16 @@ namespace MapifyEditor.Export.Validators
             foreach (Terrain terrain in terrains)
             {
                 if (m != terrain.materialTemplate)
+                {
                     yield return Result.Error("All terrains must use the same material", terrain);
-                if (!terrain.terrainData.size.Equals(terrainSize))
+                }
+                if (!terrain.terrainData.size.Equals(terrainSize)){
                     yield return Result.Error("All terrains must be the same size", terrain);
+                }
                 if (!Mathf.Approximately(terrain.transform.position.y, yPosition))
+                {
                     yield return Result.Error("All terrains must be at the same Y level", terrain);
+                }
             }
 
             #endregion
@@ -68,8 +87,9 @@ namespace MapifyEditor.Export.Validators
                 int row = i / columnCount;
                 int column = i % columnCount;
                 Vector3 expectedPosition = new Vector3(column * terrainSize.x, yPosition, row * terrainSize.x);
-                if (!terrains[i].transform.position.Equals(expectedPosition))
+                if (!terrains[i].transform.position.Equals(expectedPosition)) {
                     yield return Result.Error("All terrains must form a perfect square!", terrains[i]);
+                }
             }
 
             #endregion

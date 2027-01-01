@@ -28,12 +28,12 @@ Note that you can always change these sizes later.
 
 The fourth setting, Start Position, ***must*** have an X, Y, and Z of `0`.
 
-The fifth & sixth settings control how many tiles there are along each axis.
-These ***must*** be set to the same value!
-At the bottom of the window, there is a label called "Tile Size".
-This shows you how large each tile is.
-On the default Derail Valley map, each tile is 250x250.
-Unless a different size is specifically required, you should set the tile count such that each tile is 250m x 250m.
+The fifth & sixth settings control how many tiles there are along each axis. These ***must*** be set to the same value!
+At the bottom of the window, there is a label called "Tile Size". This shows you how large each tile is.  
+On the default Derail Valley map, each tile is 512x512. Unless a different size is specifically required, you should set the tile count such that each tile is 512m x 512m.
+
+It is recommended to use a power-of-two (512, 1024, 2048, etc.) terrain tile size because some of DV's code assumes this.
+
 ![Terrain Toolbox][terrain-toolbox]
 
 
@@ -44,7 +44,7 @@ You can customize how the terrain is streamed in around the player in the "Terra
 `Terrain Loading Ring Size` is the number of terrain assets to load around the player.
 The value of this highly depends on the size of your terrain assets.
 The smaller each terrain piece, the larger this should be.
-The default should be fine if you're using the recommended size of 250m x 250m.
+The default should be fine if you're using the recommended size of 512m x 512m.
 
 
 ## Non-Terrain Tools Setup
@@ -64,4 +64,4 @@ If you don't use Terrain Tools to create your terrain, you must follow some rule
 
 
 [terrain-tools-package]: https://docs.unity3d.com/Packages/com.unity.terrain-tools@4.0/manual/index.html
-[terrain-toolbox]: ../assets/terrain-toolbox.png
+[terrain-toolbox]: ./assets/terrain-toolbox.png
