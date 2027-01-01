@@ -11,6 +11,7 @@ max_line_length = 215
 
 [*.cs]
 csharp_prefer_braces = true
+csharp_style_namespace_declarations=file_scoped
 
 [*.md]
 trim_trailing_whitespace = false
