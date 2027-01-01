@@ -35,7 +35,6 @@ Note that shortcuts like `%ProgramFiles%` *cannot* be used.
         <TestMapDir>C:\users\username\projects\my_mapify_map\Assets\Mapify\Scripts</TestMapDir>
         <ReferencePath>
             $(DvInstallDir)\DerailValley_Data\Managed\;
-            $(DvInstallDir)\DerailValley_Data\Managed\UnityModManager\;
             $(UnityInstallDir)\Data\Managed\
         </ReferencePath>
         <AssemblySearchPaths>$(AssemblySearchPaths);$(ReferencePath);</AssemblySearchPaths>
@@ -61,7 +60,6 @@ Make sure to include the semicolons between each of the paths, but not after the
         <TestMapDir>/home/username/projects/my_mapify_map/Assets/Mapify/Scripts</TestMapDir>
         <ReferencePath>
             $(DvInstallDir)/DerailValley_Data/Managed/;
-            $(DvInstallDir)/DerailValley_Data/Managed/UnityModManager/;
             $(UnityInstallDir)/Data/Managed/
         </ReferencePath>
         <AssemblySearchPaths>$(AssemblySearchPaths);$(ReferencePath);</AssemblySearchPaths>
