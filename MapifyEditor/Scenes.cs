@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Mapify.Editor.Utils;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 #if UNITY_EDITOR
 using UnityEditor;
@@ -40,6 +41,18 @@ namespace Mapify.Editor
         public IEnumerable<Scene> AllScenes()
         {
             return new[] { terrainScene, railwayScene, gameContentScene, streamingScene };
+        }
+
+        /// <summary>
+        ///     Finds the materials that are named as a stand-in for a base game material.
+        /// </summary>
+        public IEnumerable<Material> GetStandInMaterials()
+        {
+            return AllScenes()
+                .SelectMany(scene => scene.GetAllComponents<Renderer>(true))
+                .SelectMany(renderer => renderer.sharedMaterials)
+                .Where(material => material != null && material.name.StartsWith(VanillaStandIn.MATERIAL_PREFIX))
+                .Distinct();
         }
 
         public static Scenes FromEnumerable(IEnumerable<Scene> scenes)

@@ -11,13 +11,15 @@ namespace Mapify.SceneInitializers.Vanilla.GameContent
     public class GameContentCopier : AssetCopier
     {
         public const int START_IDX = short.MaxValue;
+        // Switches lamps and lit windows by the time of day
+        private const string TIME_BASED_EVENTS = "WorldTimeBasedEvents";
         private static int nextIdx = START_IDX;
 
         protected override IEnumerator<(VanillaAsset, GameObject)> ToSave(GameObject gameObject)
         {
             string name = gameObject.name;
 
-            if (name.StartsWith("[") && name.EndsWith("]") && name != WorldStreamingInit.ORIGIN_SHIFT_CONTENT)
+            if (name == TIME_BASED_EVENTS || (name.StartsWith("[") && name.EndsWith("]") && name != WorldStreamingInit.ORIGIN_SHIFT_CONTENT))
             {
                 VanillaAsset idx = (VanillaAsset)nextIdx++;
                 Mapify.LogDebug($"Saved Vanilla Asset {idx} ({name})");

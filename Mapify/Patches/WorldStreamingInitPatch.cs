@@ -71,7 +71,7 @@ namespace Mapify.Patches
                 if (streamer.IsSceneLoaded(worldPos)) continue;
                 return false;
             }
-            return true;
+            return StandInPlacer.IsPlaced(worldPos);
         }
     }
 

@@ -44,8 +44,10 @@ namespace Mapify.Editor
                     obj.GetFirstComponentInChildren<LODGroup>()
                         .Cast<Component>()
                         .Concat(obj.GetFirstComponentInChildren<Renderer>())
+                        .Concat(obj.GetComponentsInChildren<VanillaStandIn>())
                         .Select(r => r.gameObject)
                         .Distinct()
+                        .Where(streamedObject => !IsCopiedWithStandIn(streamedObject))
                 )
                 .Select(obj => new StreamingObject
                 {
@@ -109,6 +111,16 @@ namespace Mapify.Editor
                 ySize = 0, // We don't support vertical chunks
                 zSize = chunkSize
             };
+        }
+
+        // A copy of an object includes its children, so a stand-in and its children or parents must not be copied one by one.
+        private static bool IsCopiedWithStandIn(GameObject streamedObject)
+        {
+            Transform parent = streamedObject.transform.parent;
+            if (parent == null) return false;
+            if (parent.GetComponentInParent<VanillaStandIn>() != null) return true;
+            return streamedObject.GetComponent<VanillaStandIn>() != null
+                   && (parent.GetComponentInParent<Renderer>() != null || parent.GetComponentInParent<LODGroup>() != null);
         }
 
         private static SplittedSceneInfo[] CreateSplitScenes(int numChunksX, int numChunksZ, string editorSceneName)
