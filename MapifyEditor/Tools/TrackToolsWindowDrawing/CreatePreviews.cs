@@ -40,23 +40,10 @@ namespace Mapify.Editor.Tools
             switch (_selectionType)
             {
                 case SelectionType.Track:
-                    CacheTrack(CurrentTrack);
+                    CacheTracks(_selectedTracks);
                     break;
                 case SelectionType.BezierPoint:
-                    if (!Mathf.Approximately(CurrentPoint.handle1.sqrMagnitude, 0) &&
-                        CheckGrade(CurrentPoint.GetGradeBackwards()))
-                    {
-                        _nextCache.Add(new PreviewPointCache(
-                            new AttachPoint(CurrentPoint.position, CurrentPoint.globalHandle1)));
-                        _nextCache[0].Tooltip = PreviewPointCache.NextString;
-                    }
-                    if (!Mathf.Approximately(CurrentPoint.handle2.sqrMagnitude, 0) &&
-                        CheckGrade(CurrentPoint.GetGradeForwards()))
-                    {
-                        _backCache.Add(new PreviewPointCache(
-                            new AttachPoint(CurrentPoint.position, CurrentPoint.globalHandle2)));
-                        _backCache[0].Tooltip = PreviewPointCache.BackString;
-                    }
+                    CachePoints(_selectedPoints);
                     break;
                 case SelectionType.Switch:
                     CacheTrack(CurrentSwitch.ThroughTrack);
@@ -407,18 +394,61 @@ namespace Mapify.Editor.Tools
             TrackToolsCreator.Previews.CachedYard = null;
         }
 
-        private void CacheTrack(Track t)
+        private void CacheTracks(Track[] tracks)
         {
-            if (IsAllowedCreation(t, false))
+            for (var i = 0; i < tracks.Length; i++)
+            {
+                var track = tracks[i];
+                CacheTrack(track, i == 0);
+            }
+        }
+
+        private void CacheTrack(Track track, bool isPrimarySelection = true)
+        {
+            if (IsAllowedCreation(track, false))
             {
                 _nextCache.Add(new PreviewPointCache(
-                    new AttachPoint(t.Curve.Last().position, t.Curve.Last().globalHandle1)));
+                    new AttachPoint(track.Curve.Last().position, track.Curve.Last().globalHandle1),
+                    drawButton: isPrimarySelection
+                ));
                 _nextCache[0].Tooltip = PreviewPointCache.NextString;
             }
-            if (IsAllowedCreation(t, true))
+            if (IsAllowedCreation(track, true))
             {
                 _backCache.Add(new PreviewPointCache(
-                    new AttachPoint(t.Curve[0].position, t.Curve[0].globalHandle2)));
+                    new AttachPoint(track.Curve[0].position, track.Curve[0].globalHandle2),
+                    drawButton: isPrimarySelection
+                ));
+                _backCache[0].Tooltip = PreviewPointCache.BackString;
+            }
+        }
+
+        private void CachePoints(BezierPoint[] points)
+        {
+            for (var i = 0; i < points.Length; i++)
+            {
+                CachePoint(points[i], i == 0);
+            }
+        }
+
+        private void CachePoint(BezierPoint point, bool isPrimarySelection = true)
+        {
+            if (!Mathf.Approximately(point.handle1.sqrMagnitude, 0) &&
+                CheckGrade(point.GetGradeBackwards()))
+            {
+                _nextCache.Add(new PreviewPointCache(
+                    new AttachPoint(point.position, point.globalHandle1),
+                    drawButton: isPrimarySelection
+                    ));
+                _nextCache[0].Tooltip = PreviewPointCache.NextString;
+            }
+            if (!Mathf.Approximately(point.handle2.sqrMagnitude, 0) &&
+                CheckGrade(point.GetGradeForwards()))
+            {
+                _backCache.Add(new PreviewPointCache(
+                    new AttachPoint(point.position, point.globalHandle2),
+                    drawButton: isPrimarySelection
+                ));
                 _backCache[0].Tooltip = PreviewPointCache.BackString;
             }
         }

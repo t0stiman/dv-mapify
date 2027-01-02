@@ -743,9 +743,6 @@ namespace Mapify.Editor.Tools
         {
             GUILayoutOption widthOption = GUILayout.Width(EditorGUIUtility.currentViewWidth * 0.2f);
             GUILayoutOption smallWidth = GUILayout.Width(EditorGUIUtility.currentViewWidth * 0.1f);
-            // Tooltip to display, may change to explain why a button is disabled.
-            string tooltip;
-            bool isSwitch = CurrentTrack ? CurrentTrack.IsSwitch : false;
 
             EditorGUILayout.BeginVertical();
 
@@ -754,17 +751,17 @@ namespace Mapify.Editor.Tools
 
             // Back button.
             // Disable buttons in case creation isn't possible.
-            GUI.enabled = IsAllowedCreation(true, out tooltip);
+            GUI.enabled = IsAllowedCreation(true, out var tooltip); // Tooltip to display, may change to explain why a button is disabled.
 
             if (GUILayout.Button(new GUIContent("<<<", tooltip), smallWidth))
             {
                 switch (_selectionType)
                 {
                     case SelectionType.Track:
-                        CreateTrack(CurrentTrack.Curve[0].position, CurrentTrack.Curve[0].globalHandle2);
+                        CreateTracks(_selectedTracks, isBehind: true);
                         break;
                     case SelectionType.BezierPoint:
-                        CreateTrack(CurrentPoint.position, CurrentPoint.globalHandle2);
+                        CreateTracks(_selectedPoints, isBehind: true);
                         break;
                     default:
                         break;
@@ -790,10 +787,10 @@ namespace Mapify.Editor.Tools
                 switch (_selectionType)
                 {
                     case SelectionType.Track:
-                        CreateTrack(CurrentTrack.Curve.Last().position, CurrentTrack.Curve.Last().globalHandle1);
+                        CreateTracks(_selectedTracks, isBehind: false);
                         break;
                     case SelectionType.BezierPoint:
-                        CreateTrack(CurrentPoint.position, CurrentPoint.globalHandle1);
+                        CreateTracks(_selectedPoints, isBehind: false);
                         break;
                     default:
                         break;

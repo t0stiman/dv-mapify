@@ -185,7 +185,25 @@ namespace Mapify.Editor.Tools
             }
         }
 
-        public void CreateTrack(Vector3 position, Vector3 handle, bool backwards = false)
+        public void CreateTracks(Track[] tracks, bool isBehind)
+        {
+            foreach (var track in tracks)
+            {
+                var point = isBehind ? track.Curve[0] : track.Curve.Last();
+                var handle = isBehind ? point.globalHandle2 : point.globalHandle1;
+                CreateTrack(point.position, handle);
+            }
+        }
+
+        public void CreateTracks(BezierPoint[] points, bool isBehind)
+        {
+            foreach (var point in points)
+            {
+                CreateTrack(point.position, isBehind ? point.globalHandle2 : point.globalHandle1);
+            }
+        }
+
+        public void CreateTrack(Vector3 position_, Vector3 handle, bool backwards = false)
         {
             Track t;
             GameObject go;
@@ -196,7 +214,7 @@ namespace Mapify.Editor.Tools
                 case TrackPiece.Straight:
                     if (_multiTrackMode)
                     {
-                        Track[] tracks = TrackToolsCreator.CreateStraightMulti(_currentParent, position, handle,
+                        Track[] tracks = TrackToolsCreator.CreateStraightMulti(_currentParent, position_, handle,
                             _length, _endGrade, leftCount, rightCount, _parallelTrackSpacing);
 
                         foreach (Track track in tracks)
@@ -209,7 +227,7 @@ namespace Mapify.Editor.Tools
                     }
                     else
                     {
-                        t = TrackToolsCreator.CreateStraight(_currentParent, position, handle,
+                        t = TrackToolsCreator.CreateStraight(_currentParent, position_, handle,
                             _length, _endGrade);
                         ApplySettingsToTrack(t);
                         SelectTrack(t);
@@ -219,7 +237,7 @@ namespace Mapify.Editor.Tools
                 case TrackPiece.Curve:
                     if (_multiTrackMode)
                     {
-                        Track[] tracks = TrackToolsCreator.CreateArcCurveMulti(_currentParent, position, handle,
+                        Track[] tracks = TrackToolsCreator.CreateArcCurveMulti(_currentParent, position_, handle,
                             _orientation, _radius, _arc, _maxArcPerPoint, _endGrade,
                             leftCount, rightCount, _parallelTrackSpacing);
 
@@ -233,7 +251,7 @@ namespace Mapify.Editor.Tools
                     }
                     else
                     {
-                        t = TrackToolsCreator.CreateArcCurve(_currentParent, position, handle, _orientation,
+                        t = TrackToolsCreator.CreateArcCurve(_currentParent, position_, handle, _orientation,
                             _radius, _arc, _maxArcPerPoint, _endGrade);
                         ApplySettingsToTrack(t);
                         SelectTrack(t);
@@ -243,25 +261,25 @@ namespace Mapify.Editor.Tools
                 case TrackPiece.Switch:
                     if (_switchType == SwitchType.Vanilla)
                     {
-                        go = TrackToolsCreator.CreateVanillaSwitch(LeftSwitch, RightSwitch, _currentParent, position, handle,
+                        go = TrackToolsCreator.CreateVanillaSwitch(LeftSwitch, RightSwitch, _currentParent, position_, handle,
                             _orientation, _connectingPoint).gameObject;
                     }
                     else
                     {
-                        go = TrackToolsCreator.CreateCustomSwitch(_currentParent, position, handle, _switchBranchesCount, _radius, _arc, _endGrade).gameObject;
+                        go = TrackToolsCreator.CreateCustomSwitch(_currentParent, position_, handle, _switchBranchesCount, _radius, _arc, _endGrade).gameObject;
                     }
 
                     SelectGameObject(go);
                     Undo.RegisterCreatedObjectUndo(go, "Created Switch");
                     break;
                 case TrackPiece.Yard:
-                    go = TrackToolsCreator.CreateYard(LeftSwitch, RightSwitch, _currentParent, position, handle,
+                    go = TrackToolsCreator.CreateYard(LeftSwitch, RightSwitch, _currentParent, position_, handle,
                         _orientation, _trackDistance, _yardOptions, out _, BufferPrefab)[0].gameObject;
                     SelectGameObject(go);
                     Undo.RegisterCreatedObjectUndo(go.transform.parent.gameObject, "Created Yard");
                     break;
                 case TrackPiece.Turntable:
-                    go = TrackToolsCreator.CreateTurntable(TurntablePrefab, _currentParent, position, handle,
+                    go = TrackToolsCreator.CreateTurntable(TurntablePrefab, _currentParent, position_, handle,
                         _turntableOptions, out Track[] exits).gameObject;
                     SelectGameObject(go);
                     Undo.RegisterCreatedObjectUndo(go, "Created Turntable");
@@ -273,7 +291,7 @@ namespace Mapify.Editor.Tools
                     Undo.CollapseUndoOperations(group);
                     break;
                 case TrackPiece.Special:
-                    CreateSpecial(position, handle);
+                    CreateSpecial(position_, handle);
                     break;
                 default:
                     throw new System.Exception("Invalid mode!");
@@ -710,12 +728,12 @@ namespace Mapify.Editor.Tools
             public static string BackString => "←";
             public static string DivString => "↗";
 
-            public PreviewPointCache(AttachPoint attach)
+            public PreviewPointCache(AttachPoint attach, bool drawButton = true)
             {
                 Attach = attach;
                 Lines = System.Array.Empty<Vector3[]>();
                 Points = System.Array.Empty<Vector3>();
-                DrawButton = true;
+                DrawButton = drawButton;
                 Tooltip = "";
                 AllowGUI = true;
             }
