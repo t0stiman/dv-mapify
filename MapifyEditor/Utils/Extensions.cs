@@ -217,6 +217,11 @@ namespace Mapify.Editor.Utils
             return curve;
         }
 
+        public static BezierPoint First(this BezierCurve curve)
+        {
+            return curve[0];
+        }
+
         public static Track GetTrack(this BezierPoint point)
         {
             return point.GetComponentInParent<Track>();
